@@ -13,7 +13,7 @@ import { useIsSpotTab } from "@/lib/hooks/use-tabs";
 import { ChevronDownIcon } from "lucide-react";
 import { Button } from "../ui/button";
 
-const partnerLabel = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+const partnerLabel = (name: string) => name === "quick" ? "QuickSwap" : name.charAt(0).toUpperCase() + name.slice(1);
 
 export function PartnerSelector() {
   const { parsedPartner, setPartner } = useSwapParams();

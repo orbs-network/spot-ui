@@ -72,11 +72,13 @@ const getOrderVariant = (order: OrderV2): OrderVariant => {
   return OrderVariant.TWAP_MARKET;
 };
 
-const getProgress = (order: OrderV2) => {
+const getProgress = (order: OrderV2, type: OrderVariant) => {
   const successChunks =
     order.metadata.chunks?.filter((chunk) => chunk.status === "success")
       .length || 0;
-  const totalChunks = order.metadata.expectedChunks || 0;
+  // The signed swap shape proves there is one chunk even if older service
+  // responses omit expectedChunks. A successful chunk is still required.
+  const totalChunks = order.metadata.expectedChunks || (type === OrderVariant.SWAP ? 1 : 0);
   if (!totalChunks) return 0;
   const progress = BN(successChunks).dividedBy(totalChunks).toNumber();
 
@@ -94,14 +96,14 @@ const getStatus = (order: OrderV2, progress: number) => {
     ? order.metadata.description.trim().toLowerCase()
     : "";
 
-  if (status === "completed" || progress === 100)
-    return OrderStatus.Completed;
   if (
     ["cancelled", "canceled"].includes(status) ||
     description === "cancelled by contract" ||
     description === "canceled by contract"
   )
     return OrderStatus.Cancelled;
+  if (status === "completed" || progress === 100)
+    return OrderStatus.Completed;
 
   const deadlineMillis = Number(order.order.deadline) * 1000;
   // The service finalizes expired orders as failed or partially_completed,
@@ -163,8 +165,8 @@ const getAmounts = (order: OrderV2, dstMinAmountPerTrade: string): Amounts => {
 };
 
 export const buildV2Order = (order: OrderV2): Order => {
-  const progress = getProgress(order);
   const type = getOrderVariant(order);
+  const progress = getProgress(order, type);
 
   const dstMinAmountPerTrade = getDstMinAmountPerTrade(order, type);
   const totalTradesAmount = order.metadata.expectedChunks || 1;

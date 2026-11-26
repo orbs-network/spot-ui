@@ -326,6 +326,8 @@ export enum Partners {
   Newera = "newera",
   Omni = "omni",
   Pancake = "pancake",
+  Quickswap = "quick",
+  /** @deprecated Use Quickswap. */
   Quick = "quick",
   Ramses = "ramses",
   Shadow = "shadow",

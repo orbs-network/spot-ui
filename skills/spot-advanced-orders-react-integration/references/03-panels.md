@@ -703,7 +703,7 @@ Each order's cancel status is tracked independently, so multiple cancellations c
 
 Build order history using `useOrders()` for the list and `useHistoryOrder()` for individual order display. The history query and polling are active only while a component using `useOrders()` is mounted:
 
-History starts after the Spot client configuration succeeds. V2 account-history requests use `swapper`, `chainId`, and `exchange`, without v2 pagination; let `useOrders()` own this fetching. The `exchange` filter is the exact `Partners` enum value: `Partners.Quick` sends `quick`, with no adapter address appended. When `supportLegacyOrders` is enabled, legacy v1 orders are fetched with the first successful history snapshot and retained while v2 history continues polling.
+History starts after the Spot client configuration succeeds. V2 account-history requests use `swapper`, `chainId`, and `exchange`, without v2 pagination; let `useOrders()` own this fetching. The `exchange` filter uses the `Partners` enum value: `Partners.Quickswap` sends `quick`, with no adapter address appended. When `supportLegacyOrders` is enabled, legacy v1 orders are fetched with the first successful history snapshot and retained while v2 history continues polling.
 
 `useHistoryOrder` returns each amount as `{ raw, ui }`; historical USD values
 are intentionally omitted when the service response does not provide them.

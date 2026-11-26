@@ -82,6 +82,7 @@ export {
   type ClientGetOrderParams,
   type ClientGetQuoteParams,
   type GetTokenUsdParams,
+  type GetTokensUsdParams,
   type GetSwapSlippageParams,
   type SwapSlippage,
   type SpotErrorCode,
@@ -120,6 +121,7 @@ export {
   // Functions
   getQuote,
   getTokenUsd,
+  getTokensUsd,
   getSwapSlippage,
   isQuoteFresh,
   isSwapSupported,

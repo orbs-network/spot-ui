@@ -402,6 +402,10 @@ const LEGACY_EXCHANGES_BY_CONFIG: Record<string, string[]> = {
   ],
   [getPartnerIdentifier(Configs.QuickSwap)]: [
     "0x26D0ec4Be402BCE03AAa8aAf0CF67e9428ba54eF",
+    "0x8FCc245209bE85C49D738D0CE5613F74E5d91E86"
+  ],
+  [getPartnerIdentifier(Configs.QuickSwapBase)]: [
+    "0xcA43af989FC2C6d8AeE5dDacc54BDd6FfC97dE3A",
   ],
   [getPartnerIdentifier(Configs.Thena)]: [
     "0xc2aBC02acd77Bb2407efA22348dA9afC8B375290",

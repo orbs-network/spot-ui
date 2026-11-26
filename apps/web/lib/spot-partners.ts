@@ -10,6 +10,7 @@ export type PartnerPayloadItem = {
 const PARTNER_NAMES: ReadonlySet<string> = new Set(Object.values(Partners));
 
 const isPartner = (name: string): name is Partners => PARTNER_NAMES.has(name);
+const normalizePartner = (name: string): string => name === "quickswap" ? Partners.Quickswap : name;
 
 export const getPartners = async (): Promise<PartnerPayloadItem[]> => {
   const raw = await fetchSpotConfig();
@@ -26,6 +27,7 @@ export const getPartners = async (): Promise<PartnerPayloadItem[]> => {
       const dex = { ...globalDex, ...(chainConfig?.dex ?? {}) };
 
       return Object.keys(dex)
+        .map(normalizePartner)
         .filter(isPartner)
         .map((name) => ({ chainId: numericChainId, name }));
     })
@@ -34,7 +36,7 @@ export const getPartners = async (): Promise<PartnerPayloadItem[]> => {
 
 /** Older links may include a chain suffix; network selection now belongs to wagmi. */
 export const parsePartner = (value?: string | null): Partners => {
-  const name = value?.split("_")[0];
+  const name = normalizePartner(value?.split("_")[0] ?? "");
   return name && isPartner(name) ? name : DEFAULT_PARTNER;
 };
 

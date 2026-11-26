@@ -61,7 +61,7 @@ describe("order-service endpoint routing", () => {
     });
     vi.stubGlobal("fetch", network);
 
-    const custom = await createClient(Partners.Quick, 137, { apiUrl: `${customApi}/`, disableAnalytics: true });
+    const custom = await createClient(Partners.Quickswap, 137, { apiUrl: `${customApi}/`, disableAnalytics: true });
     const production = await createClient(Partners.Quick, 137, { disableAnalytics: true });
     expect(custom.apiUrl).toBe(customApi);
     expect(custom.spenderAddress).toBe(production.spenderAddress);
@@ -88,6 +88,7 @@ describe("order-service endpoint routing", () => {
     expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ partner: "quick", chain: "137" });
     expect(Object.fromEntries(requests[1]!.searchParams)).toEqual({ chainId: "137", partner: "quick" });
     expect(Object.fromEntries(requests[4]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
+    expect(requests[5]!.searchParams.get("exchange")).toBe("quick");
     expect(JSON.parse(String(network.mock.calls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
   });
 

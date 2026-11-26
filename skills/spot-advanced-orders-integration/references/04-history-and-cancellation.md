@@ -16,7 +16,7 @@ const { orders: allOrders } = await client.getOrders();
 `client.getOrders({})` read across accounts for the configured chain and partner;
 pass `account` to filter one wallet.
 
-V2 configured history uses one request per configured endpoint. The SDK supplies `chainId` and `exchange`, and adds `swapper` when `account` is provided. The `exchange` filter is the exact `Partners` enum value: `Partners.Quick` sends `quick`, with no adapter address appended. The public `page` and `limit` options apply only to legacy history. Use `AbortSignal` when the host lifecycle can cancel an obsolete request. `legacyOrders` defaults to `true`; disable it only when the product intentionally excludes legacy TWAP orders.
+V2 configured history uses one request per configured endpoint. The SDK supplies `chainId` and `exchange`, and adds `swapper` when `account` is provided. The `exchange` filter uses the `Partners` enum value: `Partners.Quickswap` sends `quick`, with no adapter address appended. The public `page` and `limit` options apply only to legacy history. Use `AbortSignal` when the host lifecycle can cancel an obsolete request. `legacyOrders` defaults to `true`; disable it only when the product intentionally excludes legacy TWAP orders.
 
 The method returns `AccountOrdersResult`: `{ orders, legacyLoaded }`. Its orders
 merge configured v1 and v2 history and are sorted newest first. `legacyLoaded`

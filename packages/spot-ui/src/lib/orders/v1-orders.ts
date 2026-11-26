@@ -14,7 +14,7 @@ import { SpotError } from "../errors";
 import { getExchanges } from "../utils";
 import { THE_GRAPH_ORDERS_API } from "./legacy-twap-config";
 import { getFilledAmounts, getFilledOrderTimestamp } from "./order-fills";
-type RawStatus = "CANCELLED" | "COMPLETED" | null;
+type RawStatus = "CANCELED" | "CANCELLED" | "COMPLETED" | null;
 
 const normalizeSubgraphList = <T>(list?: T[], transform?: (val: T) => string) =>
   list && list.length ? list.map(transform || ((v) => `${v}`)) : undefined;
@@ -591,9 +591,8 @@ const parseOrderStatus = (
   deadline: number,
   status?: RawStatus
 ): OrderStatus => {
-  if (progress === 100) return OrderStatus.Completed;
-  if (status === "CANCELLED") return OrderStatus.Cancelled;
-  if (status === "COMPLETED") return OrderStatus.Completed;
+  if (status === "CANCELED" || status === "CANCELLED") return OrderStatus.Cancelled;
+  if (status === "COMPLETED" || progress === 100) return OrderStatus.Completed;
 
   if (deadline > Date.now()) return OrderStatus.Open;
 
