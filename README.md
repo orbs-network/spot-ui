@@ -74,7 +74,7 @@ pnpm build:spot-react  # Build the React provider and hooks
 Use `@orbs-network/spot-ui` directly, or its public re-exports from `spot-react`,
 to add Spot as a quote candidate. No React provider is required. The DEX owns
 allowance checks, wrapping, approval, confirmed receipts, progress, and retries.
-After wallet prerequisites complete, prepare and sign the reviewed quote:
+After the host confirms wallet prerequisites and quote freshness, prepare and sign the accepted quote:
 
 ```ts
 const prepared = await client.prepareSwap({ quote, account, signal });
@@ -106,8 +106,9 @@ sends `"-1"`. The abort signal is forwarded to the quote request.
 Swap previews use the quote and token metadata directly. Preserve the returned
 minimum unchanged. Protocol native input uses the configured wrapped ERC-20
 address; the host decides wrapping and confirms transaction receipts.
-At `prepareSwap()`, the SDK reuses a quote up to twenty seconds old or refreshes the
-original request and verifies its minimum before preparing fresh signing data.
+After approval, call `isQuoteFresh(quote)` to decide whether to reuse the quote.
+If it is stale, refresh its fixed input and return to review if the minimum decreases.
+Pass the accepted quote to `prepareSwap()` to build the signing payload.
 Swaps sign a three-minute lifetime and the reviewed DEX slippage converted to
 basis points (`0.5` percent becomes `50` bps).
 

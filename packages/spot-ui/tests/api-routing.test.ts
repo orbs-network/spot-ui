@@ -81,15 +81,15 @@ describe("order-service endpoint routing", () => {
 
     const requests = network.mock.calls.map(([input]) => new URL(String(input)));
     expect(requests.map(url => `${url.origin}${url.pathname}`)).toEqual([
-      `${productionApi}/config`, `${productionApi}/quote`, `${productionApi}/quote`,
+      `${productionApi}/config`, `${productionApi}/quote`,
       `${customApi}/orders/new`, `${customApi}/orders`, `${customApi}/orders`, `${customApi}/orders`,
       `${productionApi}/orders`, "https://order-sink.orbs.network/orders",
     ]);
     expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ partner: "quick", chain: "137" });
     expect(Object.fromEntries(requests[1]!.searchParams)).toEqual({ chainId: "137", partner: "quick" });
-    expect(Object.fromEntries(requests[4]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
-    expect(requests[5]!.searchParams.get("exchange")).toBe("quick");
-    expect(JSON.parse(String(network.mock.calls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
+    expect(Object.fromEntries(requests[3]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
+    expect(requests[4]!.searchParams.get("exchange")).toBe("quick");
+    expect(JSON.parse(String(network.mock.calls[1]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
   });
 
 });

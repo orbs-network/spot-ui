@@ -36,7 +36,7 @@ export async function submitAdvancedOrderInline({
   return client.submitOrder(prepared.order, signature, { signal });
 }
 
-/** Same host-owned wallet flow, using a reviewed quote and its protected minimum. */
+/** Call after the host has checked freshness and accepted the supplied quote for signing. */
 export async function submitSwapInline({
   client, walletClient, ...params
 }: InlineSigningHost & PrepareSwapParams): Promise<Order> {

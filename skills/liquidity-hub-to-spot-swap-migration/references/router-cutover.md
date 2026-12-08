@@ -23,7 +23,7 @@ When removing legacy packages, inspect shared consumers of their re-exports and 
 
 Update card figures, confirmation, rates, price impact, swap summaries, and calibration/analytics consumers together. Do not replace the expected Receive amount with the protected minimum or report the old quote as the actual fill. USD totals and display numbers never determine executable raw amounts.
 
-Retain any host minimum-spend policy at quote selection and before signing, including after `prepareSwap` refreshes the quote. Use a finite, nonnegative valuation of the actual input; a missing valuation is distinct from a confirmed value below the floor. Only reuse a debounced baseline's input valuation when its raw input or output target matches the current request. An output token's value does not establish the resolved input's value. Discover the host/service floor; do not hardcode another DEX's threshold.
+Retain any host minimum-spend policy at quote selection and before signing, including after the host refreshes the quote. Use a finite, nonnegative valuation of the actual input; a missing valuation is distinct from a confirmed value below the floor. Only reuse a debounced baseline's input valuation when its raw input or output target matches the current request. An output token's value does not establish the resolved input's value. Discover the host/service floor; do not hardcode another DEX's threshold.
 
 ## Compare routes on the same basis
 
@@ -35,7 +35,7 @@ Compare the same chain, token pair, account/recipient, amount direction, and sli
 
 UI amount-entry direction and execution trade type are distinct. An output-target quote executes as its server-resolved fixed input; the adapter can use the supported exact-input path after resolving and validating that spend. It does not add arbitrary exact-output execution or alternate-recipient support to `isSwapSupported`. Do not relabel a genuine exact-output order to bypass its support check.
 
-Use one selected source for the displayed amounts, slippage, confirmation, and submit callback. Pin the reviewed venue and quote scope; do not run a legacy click-time "seek better price" path that silently switches the reviewed route. Treat a query as pending only when the current request is actually eligible and outstanding. Preserve distinct disabled/not-requested, no-offer, unavailable, loading, and retry states. Opening review reuses the selected quote; preparation owns the documented freshness check.
+Use one selected source for the displayed amounts, slippage, confirmation, and submit callback. Pin the reviewed venue and quote scope; do not run a legacy click-time "seek better price" path that silently switches the reviewed route. Treat a query as pending only when the current request is actually eligible and outstanding. Preserve distinct disabled/not-requested, no-offer, unavailable, loading, and retry states. Opening review reuses the selected quote; the host calls `isQuoteFresh(quote)` after approval and before preparation.
 
 Bound quote attempts using the host's budget. Forward cancellation to the actual HTTP request through its `signal`; racing a running promise against a timer alone leaves obsolete work alive. Cancel or ignore results when account, chain, pair, amount, direction, recipient, or slippage changes, and freeze the final prepared review during signing.
 

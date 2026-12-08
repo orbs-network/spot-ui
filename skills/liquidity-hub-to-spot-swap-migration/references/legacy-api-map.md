@@ -32,13 +32,13 @@ The core client has no wallet adapter or execution-session API. Keep wrapping, a
 | Expected Receive amount / edited output target | `quote.netAmountOut` for expected output; retain `quote.requestedOutAmount` for an output target and use `quote.request.inAmount` for its fixed spend. The separate Minimum received row uses `minimumAmountOut`. |
 | Input/output USD and price-impact display | Optional decimal-string `inputAmountUsd`, `netAmountOutUsd`, `minimumAmountOutUsd`, and `priceImpactPercentage`. Keep missing data unavailable. Any minimum-spend policy uses the actual input's valuation, not a substituted output value. |
 | `quote.timestamp` | `quote.receivedAt`, a local receipt time in milliseconds. |
-| `isFreshQuote(quote, maxAgeSeconds)` | Public `isQuoteFresh(quote, maxAgeMillis)` for host display policy. The units change from seconds to milliseconds and the Spot boundary is inclusive. Preparation independently applies its twenty-second reuse rule. |
+| `isFreshQuote(quote, maxAgeSeconds)` | Call `isQuoteFresh(quote, maxAgeMillis)` before preparation. The age is inclusive and defaults to 20,000 milliseconds. |
 | `isLiquidityHubBetter(quote, dexMinAmountOut)` | Host comparison for equivalent requests: exact input compares protected output; an output target compares resolved fixed input while verifying target coverage. Preserve gas/fee and tie policies explicitly; see [Router cutover](router-cutover.md#compare-routes-on-the-same-basis). |
 | `quote.eip712`, `permitData`, `serializedOrder`, `sessionId`, `qs` | No reusable Spot signing/submission fields. Fetch a Spot quote and prepare a fresh Spot order after wallet prerequisites. |
 
 `getQuote({ outAmount })` resolves a requested output into a fixed spend before execution. It does not mean the DEX router supports arbitrary exact-output execution: the public `isSwapSupported` helper still rejects `tradeType: "exact-output"` and alternate recipients. Preserve the host's supported-route gating.
 
-Do not add a new quote request just because review opens. Capture the reviewed quote and fixed input, then let preparation enforce freshness. During preparation, an old, invalid-time, or future-time quote refreshes the resolved fixed input without increasing spending. A lower protected minimum rejects with `QUOTE_MINIMUM_DECREASED`; require fresh review. Display and freeze the final `prepared.quote` before signing.
+Do not add a new quote request just because review opens. Capture the reviewed quote and fixed input. After wallet prerequisites, call `isQuoteFresh(quote)` and refresh a stale quote at the reviewed input. Require fresh review if its protected minimum decreases. Pass the accepted quote to preparation. Display and freeze the final `prepared.quote` before signing.
 
 ## Execution, completion, and recovery
 

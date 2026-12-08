@@ -1,5 +1,6 @@
 import {
-  isSwapSupported,
+  isQuoteFresh,
+  isSwapSupported, SpotError,
   type Address, type Eip712TypedData, type Hex,
   type PreparedSwap, type SpotClient, type Order, type SwapQuote, type SwapTradeType,
 } from "@orbs-network/spot-ui";
@@ -28,6 +29,20 @@ export async function quoteSpotRoute(params: {
   if (params.dexMinimumOutputRaw !== undefined &&
     BigInt(quote.minimumAmountOut) <= BigInt(params.dexMinimumOutputRaw)) return undefined;
   return { quote };
+}
+
+/** DEX policy immediately before signing. A lower minimum returns the swap to review. */
+export async function selectQuoteForSigning(client: SpotClient, reviewed: SwapQuote, signal?: AbortSignal): Promise<SwapQuote> {
+  signal?.throwIfAborted();
+  if (reviewed.request.chainId !== client.chainId || reviewed.request.partner !== client.partner) {
+    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Review the quote for the active chain and partner.");
+  }
+  if (isQuoteFresh(reviewed)) return reviewed;
+  const fresh = await client.getQuote({ ...reviewed.request, signal });
+  if (BigInt(fresh.minimumAmountOut) < BigInt(reviewed.minimumAmountOut)) {
+    throw new SpotError("QUOTE_MINIMUM_DECREASED", "Review the lower minimum before signing.");
+  }
+  return reviewed.requestedOutAmount === undefined ? fresh : { ...fresh, requestedOutAmount: reviewed.requestedOutAmount };
 }
 
 /** Example DEX-owned services, not an SDK wallet-adapter contract. */
@@ -85,7 +100,8 @@ export async function submitSpotRoute(params: {
   }
   if (allowance < amount) throw new Error("Confirmed approval is still insufficient");
 
-  attempt.prepared = await client.prepareSwap({ quote, account, signal });
+  const acceptedQuote = await selectQuoteForSigning(client, quote, signal);
+  attempt.prepared = await client.prepareSwap({ quote: acceptedQuote, account, signal });
   check();
   // Publish attempt.prepared.quote to the review before the signature prompt.
   const { signerAddress, typedData } = attempt.prepared.signingRequest;

@@ -83,8 +83,8 @@ const prepared = client.prepareOrder({
 The returned `signingRequest.typedData` contains `domain`, `types`, `primaryType`,
 and `message`; `approvalRequest` also exposes the token, spender, exact required
 amount, and suggested approval cap. Prepare immediately before signing to obtain
-fresh timestamps and a nonce. Swap preparation refreshes stale quotes and rejects
-a protected minimum below the reviewed floor.
+fresh timestamps and a nonce. The host selects the final swap quote and obtains
+fresh review for a lower protected minimum before calling `prepareSwap()`.
 
 Sign the supplied data unchanged and submit the same `prepared.order` with the
 wallet's original hex signature. Keep the reviewed account and chain current
@@ -104,7 +104,7 @@ The DEX controls the complete wallet sequence:
 2. Read ERC-20 allowance for `client.spenderAddress` before opening a wrap prompt. Keep the review action disabled with a loader while the read is pending.
 3. Wrap native input when needed and wait for a successful receipt. Protocol orders always use the configured wrapped ERC-20 token address.
 4. Request approval only when allowance is below the exact input amount. Confirm its receipt and read allowance again. If a wallet reduced the approval cap, stop or retry according to host policy before signing.
-5. Call `prepareSwap()` or `prepareOrder()` after wallet prerequisites finish. Freeze the returned order and final quote for the signature prompt.
+5. For swaps, check `isQuoteFresh(quote)`, refresh stale quotes at the fixed input, and review any lower minimum. Call `prepareSwap()` or `prepareOrder()` after wallet prerequisites finish. Freeze the returned order and final quote for the signature prompt.
 6. Sign `prepared.signingRequest.typedData` with `prepared.signingRequest.signerAddress`, then submit the unchanged `prepared.order` and original signature through `client.submitSwap()` for swaps or `client.submitOrder()` for advanced orders.
 7. Retain the accepted order and check its status with `getOrder()` until the host's completion policy is satisfied.
 
@@ -312,15 +312,17 @@ host decides whether wrapping is needed, reads allowance for `client.spenderAddr
 and confirms any required approval. The host also validates spendable balances,
 gas funds, and its minimum-trade policy.
 
-At `prepareSwap()`, after wrapping and approval finish, the SDK reuses the reviewed quote
-when its local receipt age is between zero and 20 seconds, inclusive. Older quotes,
-invalid receipt times, and future receipt times trigger one refresh with the
-resolved, reviewed input fixed, including for an output-target quote. Preparation
-never increases spending or repeats the output-target calculation. A refreshed
-protected minimum below the reviewed floor rejects
-with `QUOTE_MINIMUM_DECREASED` and requires fresh review. Otherwise, the selected
-quote and its minimum become the prepared order. Hosts may keep
-display quotes live through wrapping and approval; freeze the displayed output
+After wrapping and approval finish, the DEX calls `isQuoteFresh(quote)`.
+The default check accepts receipt ages from zero to 20 seconds, inclusive. Pass a
+maximum age in milliseconds as the optional second argument.
+
+When a quote is stale, call `client.getQuote({ ...quote.request, signal })` to
+refresh its fixed input, including for an output-target quote. Compare the new
+`minimumAmountOut` against the reviewed minimum in integer base units. Ask for
+fresh review if it decreases. Pass the accepted quote to `prepareSwap()`, which
+builds the signing payload from the supplied amounts. See the [DEX router example](./examples/router-swap.ts).
+
+Hosts may keep display quotes live through wrapping and approval. Freeze the output
 and minimum from `prepared.quote` returned by preparation, before the
 wallet signature request. Keep the captured account, chain, pair, input amount,
 and slippage unchanged. Every swap signs one limit trade, no trigger, and a

@@ -74,7 +74,7 @@ still be insufficient; stop or retry according to host policy before signing.
 approve that cap, the exact amount, or another sufficient amount. Do not mutate
 protocol requests or infer sufficiency from a confirmed hash alone.
 
-After those prerequisites complete, prepare, sign inline, and submit:
+After wallet prerequisites and the host freshness check, prepare the accepted quote, sign inline, and submit:
 
 ```ts
 const prepared = await client.prepareSwap({
@@ -108,14 +108,12 @@ transaction or cancel an accepted order. Reporting policy is configured only on
 
 ## Quote freshness and the signature prompt
 
-At `prepareSwap()`, after prerequisites finish, the SDK reuses the reviewed quote
-when its local receipt age is between zero and 20 seconds, inclusive. Older quotes,
-invalid receipt times, and future receipt times refresh the resolved reviewed
-input, including for output-target quotes. Spending stays fixed; preparation
-never repeats the target calculation or increases the input amount.
-A refreshed protected minimum below the reviewed floor rejects with
-`QUOTE_MINIMUM_DECREASED` and requires fresh review. Otherwise the selected quote
-and minimum become the prepared order.
+After confirming wallet prerequisites, check `isQuoteFresh(reviewedQuote)`.
+The default maximum age is 20 seconds, inclusive. If stale, refresh using
+`client.getQuote({ ...reviewedQuote.request, signal })`. The captured request
+uses the resolved input even for an output target. Compare the refreshed and
+reviewed minima as integers. Return to review if the minimum decreases.
+Pass the accepted quote to `prepareSwap()` to build the signing payload.
 
 Display quotes may continue through wrapping and approval. Publish and freeze
 `prepared.quote` before the wallet signature prompt and keep it fixed through

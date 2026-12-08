@@ -28,7 +28,7 @@ The client loads validated protocol configuration and exposes its `spenderAddres
 2. Request `client.getQuote` with the actual pair and exactly one `inAmount` or `outAmount`. Own cancellation, refreshes, and full request identity. Display the quote's actual amounts, `request.slippage`, and unchanged `minimumAmountOut`.
 3. Reuse that quote when opening review. Capture its resolved fixed input and account/chain under the host execution lock. Preserve gas, balance, minimum-trade, and route-support policies.
 4. Read allowance before any wrap prompt, confirm required wrapping and approval, and verify sufficient exact-input allowance after approval receipts.
-5. Call `client.prepareSwap` after confirmations; publish and freeze its final quote before inline signing. Submit its unchanged order with the wallet's original signature once.
+5. After confirmations, check `isQuoteFresh(quote)`, refresh a stale quote at its fixed input, and review any lower minimum. Call `client.prepareSwap` with the accepted quote; publish and freeze its final quote before inline signing. Submit its unchanged order with the wallet's original signature once.
 6. Retain the full attempt and use a single `client.getOrder` polling lifecycle. Submission is acceptance; show completion only when the order fills. Reconcile an uncertain response against the original signed identity before replacing it.
 
 Read [Swap flow](02-swap-flow.md) for the exact contracts, quote freshness, and recovery behavior. Adapt the [router example](../assets/spot-router-swap-example.ts) to the host's services after checking imports against installed declarations.

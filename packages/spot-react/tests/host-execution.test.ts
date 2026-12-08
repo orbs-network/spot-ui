@@ -796,14 +796,18 @@ describe("React/DEX host execution sessions", () => {
     expect(submitOrder).not.toHaveBeenCalled();
   });
 
-  it("refreshes a quote just beyond the freshness limit and adopts its improved amounts", async () => {
+  it("refreshes an output target at its reviewed input and adopts its improved minimum", async () => {
     const spot = await client();
     const interactions = wallet();
-    const seed = { ...quote(), receivedAt: initialTime - 20_001 };
+    const seed = { ...quote(), requestedOutAmount: "18", receivedAt: initialTime - 20_001 };
     const session = createHostSwapExecution(spot, { quote: seed, account, walletInteractions: interactions });
     vi.mocked(fetchQuote).mockResolvedValue({ ...quote(), amountOut: "24", netAmountOut: "23", minimumAmountOut: "22" });
     await session.run();
     expect(fetchQuote).toHaveBeenCalledOnce();
+    const [request] = vi.mocked(fetchQuote).mock.calls[0]!;
+    expect(request.inAmount).toBe(seed.request.inAmount);
+    expect(request.outAmount).toBeUndefined();
+    expect(session.preparedOrder?.quote.requestedOutAmount).toBe("18");
     expect(session.preparedOrder?.quote.netAmountOut).toBe("23");
     expect(session.preparedOrder?.quote.minimumAmountOut).toBe("22");
     expect(session.preparedOrder?.values.minimumOutputAmountRaw).toBe("22");

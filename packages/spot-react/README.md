@@ -95,12 +95,10 @@ effect. Nonce allocation is shared across clients in the loaded SDK instance.
 The client owns configuration-dependent preparation, signing/approval/cancellation
 requests, submission, and history access. Package-level `calculateOrder` provides
 the shared form model. Preparation creates fresh start, deadline, and nonce
-after confirmed host wrapping/approval. `client.prepareSwap()` reuses the reviewed
-quote when its local receipt age is between zero and 20 seconds, inclusive. Older
-quotes, invalid receipt times, and future receipt times trigger a refresh for the
-resolved fixed input. A refreshed minimum below the reviewed floor rejects with
-`QUOTE_MINIMUM_DECREASED` and requires fresh review; otherwise, the selected quote
-and its minimum become the prepared order. Swap display quotes may
+after confirmed host wrapping/approval. The DEX calls `isQuoteFresh(quote)` after approval. The default
+maximum age is 20 seconds, inclusive. The DEX refreshes a stale quote at the
+reviewed input and requests confirmation if its minimum decreases. It passes
+the accepted quote to `client.prepareSwap()` to build the signing payload. Swap display quotes may
 remain live through wrapping/approval. Freeze the displayed output and minimum
 from `prepared.quote` before signing, then keep them fixed through submission.
 
@@ -1095,12 +1093,8 @@ const acceptedOrder = await client.submitSwap(prepared.order, signature, { signa
 ```
 
 Preparation returns the exact order, EIP-712 signing request, approval requirement,
-final quote, and fresh timestamps. It reuses reviewed quotes whose local receipt
-age is zero to 20 seconds, inclusive, and refreshes older quotes or invalid/future
-receipt times with the resolved reviewed input fixed. This includes output-target
-quotes: preparation never increases spending or repeats the target calculation.
-A refreshed minimum must meet the reviewed floor; `QUOTE_MINIMUM_DECREASED`
-requires fresh review. Publish and freeze
+final quote, and fresh timestamps. The host checks `isQuoteFresh(reviewedQuote)` and
+handles any refresh and review before preparation. Publish and freeze
 `prepared.quote` before opening the signature prompt. Swaps sign a three-minute
 lifetime, with the reviewed DEX percentage converted to integer basis points in
 `witness.slippage` (`0.5` percent becomes `50` bps). The quoted minimum remains

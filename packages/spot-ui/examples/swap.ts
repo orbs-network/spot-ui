@@ -7,6 +7,7 @@ import {
   type SwapQuote,
   type Token,
 } from "@orbs-network/spot-ui";
+import { selectQuoteForSigning } from "./router-swap";
 import type { InlineWalletClient } from "./inline-signing";
 
 export interface SwapPreview {
@@ -64,7 +65,8 @@ export async function submitReviewedSwap(
     quote.request.outToken.toLowerCase() !== outputToken.address.toLowerCase()) {
     throw new Error("Swap quote does not match the reviewed token pair");
   }
-  const prepared = await client.prepareSwap({ quote, account, signal });
+  const acceptedQuote = await selectQuoteForSigning(client, quote, signal);
+  const prepared = await client.prepareSwap({ quote: acceptedQuote, account, signal });
   signal?.throwIfAborted();
   const { signerAddress, typedData } = prepared.signingRequest;
   const signature = await walletClient.signTypedData({ ...typedData, account: signerAddress });

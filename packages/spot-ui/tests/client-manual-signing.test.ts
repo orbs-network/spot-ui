@@ -6,7 +6,7 @@ import { SpotError } from "../src/lib/errors";
 import { fetchRePermitData } from "../src/lib/fetch-repermit-data";
 import { calculateOrder } from "../src/lib/order-form/calculate-order-form";
 import { buildV2Order, getOrder } from "../src/lib/orders/v2-orders";
-import { fetchQuote, type SwapQuote, type SwapQuoteParams } from "../src/lib/quote";
+import { fetchQuote, isQuoteFresh, type SwapQuote, type SwapQuoteParams } from "../src/lib/quote";
 import { submitOrder } from "../src/lib/submit-order";
 import { getSwapSlippage, type SwapSlippage } from "../src/lib/swap-slippage";
 import { getTokenUsd, type GetTokenUsdParams } from "../src/lib/token-usd";
@@ -355,72 +355,23 @@ describe("client manual signing", () => {
     expect(fetchQuote).not.toHaveBeenCalled();
   });
 
-  it("refreshes a stale reviewed swap before returning the exact payload to sign", async () => {
+  it("checks quote freshness using the default or supplied maximum age", () => {
+    const reviewed = { ...quote(), receivedAt: initialTime - 20_000 };
+    expect(isQuoteFresh(reviewed)).toBe(true);
+    vi.setSystemTime(initialTime + 1);
+    expect(isQuoteFresh(reviewed)).toBe(false);
+    expect(isQuoteFresh(reviewed, 30_000)).toBe(true);
+  });
+
+  it("prepares the supplied stale quote without fetching a replacement", async () => {
     const spot = await client();
-    const original = quote();
-    const reviewed = {
-      ...original, request: { ...original.request, slippage: 2.345 }, receivedAt: original.receivedAt - 20_001,
-    };
-    const fresh = {
-      ...quote(), request: { ...reviewed.request }, amountOut: "24", netAmountOut: "24", minimumAmountOut: "22",
-    };
-    vi.mocked(fetchQuote).mockResolvedValue(fresh);
+    const reviewed = { ...quote(), receivedAt: initialTime - 20_001, requestedOutAmount: "18" };
 
     const prepared = await spot.prepareSwap({ quote: reviewed, account });
 
-    expect(fetchQuote).toHaveBeenCalledOnce();
-    expect(fetchQuote).toHaveBeenCalledWith(expect.objectContaining({ slippage: 2.345 }), expect.any(Object));
-    expect(prepared.quote.minimumAmountOut).toBe("22");
-    expect(prepared.order.witness.output.limit).toBe("22");
-    expect(prepared.order.witness.slippage).toBe(235);
-    expect(prepared.signingRequest.typedData.message.witness.slippage).toBe(235);
-    expect(prepared.quote.request.slippage).toBe(2.345);
-    expect(prepared.signingRequest.typedData.message).toEqual(prepared.order);
-    expect(submitOrder).not.toHaveBeenCalled();
-  });
-
-  it.each([
-    { freshMinimum: "21", rejected: false }, { freshMinimum: "19", rejected: true },
-  ])("refreshes an output quote at its resolved fixed input (fresh minimum $freshMinimum)", async ({ freshMinimum, rejected }) => {
-    const actual = await vi.importActual<typeof import("../src/lib/quote")>("../src/lib/quote");
-    vi.mocked(fetchQuote).mockImplementation(actual.fetchQuote);
-    const network = vi.fn<typeof globalThis.fetch>()
-      .mockResolvedValueOnce(Response.json(outputQuotePayload()))
-      .mockResolvedValueOnce(Response.json({
-        ...outputQuotePayload(), amountIn: "13", quoteMode: "exactIn", requestedAmountOut: undefined,
-        minimumAmountOut: freshMinimum,
-      }));
-    vi.stubGlobal("fetch", network);
-    const spot = await client();
-    const reviewed = await spot.getQuote({ ...quoteFields, outAmount: "20" });
-    vi.setSystemTime(initialTime + 20_001);
-
-    const preparing = spot.prepareSwap({ quote: reviewed, account });
-    if (rejected) {
-      await expect(preparing).rejects.toMatchObject({ code: "QUOTE_MINIMUM_DECREASED" });
-    } else {
-      const prepared = await preparing;
-      expect(prepared.quote).toMatchObject({ requestedOutAmount: "20", request: { inAmount: "13" }, minimumAmountOut: "21" });
-      expect(prepared.order.witness.input.amount).toBe("13");
-      expect(prepared.order.witness.output.limit).toBe("21");
-      expect(prepared.order.witness.slippage).toBe(50);
-    }
-
-    expect(network).toHaveBeenCalledTimes(2);
-    const refresh = JSON.parse(String(network.mock.calls[1]?.[1]?.body));
-    expect(refresh.inAmount).toBe("13");
-    expect(refresh).not.toHaveProperty("outAmount");
-    expect(submitOrder).not.toHaveBeenCalled();
-  });
-
-  it("rejects a decreased minimum during direct swap preparation", async () => {
-    const spot = await client();
-    const original = quote();
-    const reviewed = { ...original, receivedAt: original.receivedAt - 20_001 };
-    vi.mocked(fetchQuote).mockResolvedValue({ ...quote(), minimumAmountOut: "17" });
-
-    await expect(spot.prepareSwap({ quote: reviewed, account })).rejects.toMatchObject({ code: "QUOTE_MINIMUM_DECREASED" });
-    expect(submitOrder).not.toHaveBeenCalled();
+    expect(prepared.quote).toEqual(reviewed);
+    expect(prepared.signingRequest.typedData.message.witness.output.limit).toBe(reviewed.minimumAmountOut);
+    expect(fetchQuote).not.toHaveBeenCalled();
   });
 
   it.each([

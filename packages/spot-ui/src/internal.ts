@@ -8,6 +8,7 @@ export { isNativeAddress, eqIgnoreCase } from "./lib/utils";
 export { getTwapConfig } from "./lib/orders/legacy-twap-config";
 export { toAmountRaw, toAmountUI } from "./lib/order-form/amounts";
 export { captureValidatedOrderForm } from "./lib/order-form/capture-order-form";
+export { getQuoteAnalyticsContext } from "./lib/quote";
 export { captureValidatedSwap, type ReviewedSwapInput } from "./lib/swap-validation";
 export {
   getClientAnalytics,

@@ -26,7 +26,7 @@ import { submitOrder as submitOrderRequest } from "./submit-order";
 import { getOrder } from "./orders/v2-orders";
 import { SpotError } from "./errors";
 import { getApiEndpoint } from "./api-config";
-import { fetchQuote, getQuoteAnalyticsContext, isQuoteFresh, type SwapQuote, type SwapQuoteParams } from "./quote";
+import { fetchQuote, getQuoteAnalyticsContext, type SwapQuote, type SwapQuoteParams } from "./quote";
 import { observe } from "./observe";
 import { MIN_FILL_DELAY_MILLIS, SWAP_ORDER_DURATION_MILLIS } from "./order-form/constants";
 import type { PreparedSwap } from "./swap";
@@ -42,8 +42,6 @@ import type {
   RePermitOrder,
   TimeDuration,
 } from "./types";
-
-const SWAP_QUOTE_MAX_AGE_MILLIS = 20_000;
 
 const getDeadline = (
   currentTimeMillis: number,
@@ -160,11 +158,11 @@ export type ClientGetQuoteParams = ClientQuoteParams<SwapQuoteParams>;
 
 /** Reviewed swap inputs for preparation without a wallet adapter. */
 export interface PrepareSwapParams {
-  /** Reviewed quote, reused while fresh; stale quotes refresh the unchanged request. */
+  /** Quote accepted by the host for signing, including its exact input and protected minimum. */
   quote: SwapQuote;
   /** Connected signer and recipient, independent of the quote's preview user. */
   account: string;
-  /** Cancels the refresh before a signing payload is prepared. */
+  /** Abort before preparing the signing payload. */
   signal?: AbortSignal;
 }
 
@@ -223,14 +221,13 @@ export interface SpotClient {
   prepareOrder(params: PrepareOrderParams): PreparedOrder;
   /**
    * Prepares a reviewed exact-input swap for inline signing without a wallet adapter.
-   * Confirm wrapping and sufficient allowance before calling, then sign the
-   * returned payload immediately. Fresh quotes are reused; stale quotes refresh
-   * the same request and must preserve or improve the reviewed minimum output.
-   * This method performs no wallet calls or submission.
+   * After confirming wrapping and allowance, the host checks freshness and
+   * reviews any lower minimum. Pass the accepted quote to build the signing
+   * payload from its exact input and protected minimum, then sign immediately.
    *
-   * @param params - Reviewed quote, connected signer/recipient, and optional abort signal for a quote refresh.
+   * @param params - Reviewed quote, connected signer/recipient, and optional abort signal.
    * @returns Protocol order, EIP-712 `signingRequest`, approval requirement, final quote, and preparation timestamps.
-   * @throws `SpotError` if the quote is invalid, has a different client context, or refresh lowers its protected minimum. Quote refresh and abort errors propagate.
+   * @throws `SpotError` if the quote is invalid or has a different client context. A pre-aborted signal rejects with its reason.
    *
    * @example
    * const prepared = await client.prepareSwap({ quote, account, signal });
@@ -503,7 +500,7 @@ export const createClient = async (
     };
   };
 
-  /** Finalize the quote after wallet prerequisites, then prepare the exact swap to sign. */
+  /** Prepare the exact quote selected by the host. */
   const prepareSwap = async ({
     quote,
     account,
@@ -515,56 +512,12 @@ export const createClient = async (
       partner,
       orderType: "SWAP",
     });
-    let comparison: {
-      reviewedMinimumOutputAmountRaw: string;
-      freshMinimumOutputAmountRaw: string;
-    } | undefined;
     try {
       signal?.throwIfAborted();
       const input = captureValidatedSwap(quote, account, chainId, partner);
-      const reviewedQuote = input.quote;
-      // Wallet prerequisites may have aged the quote since execution was created.
-      if (isQuoteFresh(reviewedQuote, SWAP_QUOTE_MAX_AGE_MILLIS)) {
-        observe(() => reporter.onQuoteSuccess({
-          reused: true,
-          context: getQuoteAnalyticsContext(reviewedQuote.request),
-        }));
-        return buildPreparedSwap(input, reporter);
-      }
-      const freshQuote = await fetchQuote({ ...reviewedQuote.request, signal }, reporter);
-      signal?.throwIfAborted();
-      const finalized = captureValidatedSwap(freshQuote, account, chainId, partner);
-      const reviewedRequest = reviewedQuote.request;
-      const finalRequest = finalized.quote.request;
-      if (
-        finalRequest.chainId !== reviewedRequest.chainId || finalRequest.partner !== reviewedRequest.partner ||
-        finalRequest.inToken.toLowerCase() !== reviewedRequest.inToken.toLowerCase() ||
-        finalRequest.outToken.toLowerCase() !== reviewedRequest.outToken.toLowerCase() ||
-        finalRequest.inAmount !== reviewedRequest.inAmount || finalRequest.slippage !== reviewedRequest.slippage ||
-        typeof finalRequest.user !== "string" || typeof reviewedRequest.user !== "string" ||
-        finalRequest.user.toLowerCase() !== reviewedRequest.user.toLowerCase() ||
-        (finalRequest.dexMinAmountOut ?? "-1") !== (reviewedRequest.dexMinAmountOut ?? "-1")
-      ) {
-        throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Final swap quote does not match the reviewed request");
-      }
-
-      if (BigInt(finalized.quote.minimumAmountOut) < BigInt(reviewedQuote.minimumAmountOut)) {
-        comparison = {
-          reviewedMinimumOutputAmountRaw: reviewedQuote.minimumAmountOut,
-          freshMinimumOutputAmountRaw: finalized.quote.minimumAmountOut,
-        };
-        throw new SpotError(
-          "QUOTE_MINIMUM_DECREASED",
-          "Swap minimum output decreased. Review a fresh quote before signing.",
-        );
-      }
-
-      const preparedInput = reviewedQuote.requestedOutAmount === undefined ? finalized : captureValidatedSwap({
-        ...finalized.quote, requestedOutAmount: reviewedQuote.requestedOutAmount,
-      }, account, chainId, partner);
-      return buildPreparedSwap(preparedInput, reporter);
+      return buildPreparedSwap(input, reporter);
     } catch (error) {
-      observe(() => reporter.onQuoteValidationError(error, comparison));
+      observe(() => reporter.onQuoteValidationError(error));
       throw error;
     }
   };

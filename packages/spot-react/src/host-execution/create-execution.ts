@@ -1,4 +1,7 @@
 import {
+  isQuoteFresh,
+  SpotError,
+  type SwapQuote,
   type PrepareOrderParams,
   type PrepareSwapParams,
   type PreparedOrder,
@@ -10,6 +13,7 @@ import {
   captureValidatedOrderForm,
   bindSubmittedOrderAnalytics,
   captureValidatedSwap,
+  getQuoteAnalyticsContext,
   type SpotAnalytics,
 } from "@orbs-network/spot-ui/internal";
 import { createOperationAnalytics } from "../analytics";
@@ -68,6 +72,38 @@ export const createHostOrderExecution = (
   });
 };
 
+/** Select the quote after wallet prerequisites, while the reviewed spending amount is fixed. */
+async function selectQuoteForSigning(
+  client: SpotClient, reviewed: SwapQuote, account: string, reporter: SpotAnalytics, signal?: AbortSignal,
+): Promise<SwapQuote> {
+  if (isQuoteFresh(reviewed)) {
+    observe(() => reporter.onQuoteSuccess({ reused: true, context: getQuoteAnalyticsContext(reviewed.request) }));
+    return reviewed;
+  }
+
+  const request = reviewed.request;
+  const refreshed = await client.getQuote({ ...request, signal });
+  signal?.throwIfAborted();
+  const { quote } = captureValidatedSwap(refreshed, account, client.chainId, client.partner);
+  const next = quote.request;
+  if (next.inToken.toLowerCase() !== request.inToken.toLowerCase() ||
+    next.outToken.toLowerCase() !== request.outToken.toLowerCase() ||
+    next.inAmount !== request.inAmount || next.slippage !== request.slippage ||
+    typeof next.user !== "string" || typeof request.user !== "string" ||
+    next.user.toLowerCase() !== request.user.toLowerCase() ||
+    (next.dexMinAmountOut ?? "-1") !== (request.dexMinAmountOut ?? "-1")) {
+    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Final swap quote does not match the reviewed request");
+  }
+  if (BigInt(quote.minimumAmountOut) < BigInt(reviewed.minimumAmountOut)) {
+    const error = new SpotError("QUOTE_MINIMUM_DECREASED", "Swap minimum output decreased. Review a fresh quote before signing.");
+    observe(() => reporter.onQuoteValidationError(error, {
+      reviewedMinimumOutputAmountRaw: reviewed.minimumAmountOut, freshMinimumOutputAmountRaw: quote.minimumAmountOut,
+    }));
+    throw error;
+  }
+  return reviewed.requestedOutAmount === undefined ? quote : { ...quote, requestedOutAmount: reviewed.requestedOutAmount };
+}
+
 /** Internal swap UI runner; the DEX owns wallet sequencing and status polling. */
 export const createHostSwapExecution = (
   client: SpotClient,
@@ -85,7 +121,10 @@ export const createHostSwapExecution = (
   return createOrderExecutionSession<PreparedSwap>({
     account, inputTokenAddress: reviewed.quote.request.inToken, inputAmountRaw: reviewed.quote.request.inAmount,
     walletInteractions, signal,
-    prepareOrder: signal => client.prepareSwap({ quote: reviewed.quote, account, signal }),
+    prepareOrder: async signal => {
+      const quote = await selectQuoteForSigning(client, reviewed.quote, account, reporter, signal);
+      return client.prepareSwap({ quote, account, signal });
+    },
   }, {
     client, analytics: reporter, waitForCompletionOnRun: true,
     onProgressSnapshot: (original, snapshot) => retainProgressSnapshot(reporter, original, snapshot),

@@ -159,11 +159,11 @@ export const fetchQuote = async (
  * This is a local freshness check, not a guarantee that a quote remains executable.
  *
  * @param quote - Quote returned by {@link getQuote}.
- * @param maxAgeMillis - Maximum accepted age in milliseconds, inclusive.
+ * @param maxAgeMillis - Maximum accepted age in milliseconds, inclusive. Defaults to 20,000.
  * @param now - Current Unix time in milliseconds; defaults to `Date.now()`.
  * @returns False for expired quotes, future receipt times, or invalid ages.
  */
-export function isQuoteFresh(quote: SwapQuote, maxAgeMillis: number, now = Date.now()): boolean {
+export function isQuoteFresh(quote: SwapQuote, maxAgeMillis = 20_000, now = Date.now()): boolean {
   if (!Number.isFinite(quote.receivedAt) || !Number.isFinite(now) ||
     !Number.isFinite(maxAgeMillis) || maxAgeMillis < 0) return false;
   const age = now - quote.receivedAt;
