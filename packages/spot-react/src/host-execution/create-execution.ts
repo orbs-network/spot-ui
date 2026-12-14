@@ -55,7 +55,7 @@ export const createHostOrderExecution = (
   const reporter = createOperationAnalytics({
     account: params.account, chainId: client.chainId, partner: client.partner, orderType: params.form?.orderType,
     inputTokenAddress: params.inputTokenAddress, outputTokenAddress: params.outputTokenAddress,
-    inputAmountRaw: params.form?.inputAmount?.raw,
+    inputAmountRaw: params.form?.inputAmount?.raw, displayFeePercent: params.form?.fees?.percentage,
   }, client);
   let form: CalculatedOrderForm;
   try { form = captureValidatedOrderForm(params); }
@@ -77,7 +77,9 @@ async function selectQuoteForSigning(
   client: SpotClient, reviewed: SwapQuote, account: string, reporter: SpotAnalytics, signal?: AbortSignal,
 ): Promise<SwapQuote> {
   if (isQuoteFresh(reviewed)) {
-    observe(() => reporter.onQuoteSuccess({ reused: true, context: getQuoteAnalyticsContext(reviewed.request) }));
+    observe(() => reporter.onQuoteSuccess({
+      reused: true, context: getQuoteAnalyticsContext(reviewed.request), feeAmountRaw: reviewed.feeAmount,
+    }));
     return reviewed;
   }
 

@@ -22,6 +22,7 @@ export const getExecutionAnalyticsContext = ({
     outputTokenAddress: outputToken?.address,
     outputTokenSymbol: outputToken?.symbol,
     inputAmountRaw: form?.inputAmount?.raw,
+    displayFeePercent: form?.fees?.percentage,
     minimumOutputAmountRaw: values?.minOutputAmountPerTrade,
     inputAmountPerTradeRaw: values?.inputAmountPerTrade,
     triggerOutputAmountPerTradeRaw: values?.triggerOutputAmountPerTrade,

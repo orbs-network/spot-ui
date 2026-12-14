@@ -275,7 +275,7 @@ describe("client manual signing", () => {
     expect(requested).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
       quoteMode: "exactOut", requestedOutputAmountRaw: "20", inputAmountRaw: undefined,
     }));
-    expect(succeeded).toHaveBeenCalledExactlyOnceWith({ context: expect.objectContaining({
+    expect(succeeded).toHaveBeenCalledExactlyOnceWith({ feeAmountRaw: "0", context: expect.objectContaining({
       quoteMode: "exactOut", requestedOutputAmountRaw: "20", inputAmountRaw: "13",
     }) });
     expect(network).toHaveBeenCalledOnce();

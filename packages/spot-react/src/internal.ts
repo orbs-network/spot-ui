@@ -1,3 +1,4 @@
+import "./register-sdk-version";
 /** @internal Wallet sequencing and UI progress owned by React/demo hosts, outside the protocol client API. */
 export { createHostOrderExecution, createHostSwapExecution, type CreateOrderExecutionParams, type CreateSwapExecutionParams } from "./host-execution/create-execution";
 export type { OrderWalletInteractions, OrderExecutionUpdate, OrderExecutionPhase, OrderExecutionStep, SignableOrder } from "./host-execution/progress";

@@ -120,7 +120,7 @@ describe("provider endpoint scope", () => {
       return null;
     };
     const Harness = ({ apiUrl }: { apiUrl: string }) => {
-      const state = useAdvancedOrdersProviderState({ ...props, chainId: 137, account, apiUrl, disableAnalytics: true });
+      const state = useAdvancedOrdersProviderState({ ...props, chainId: 137, account, apiUrl, disableAnalytics: true, displayFeePercent: 0.25 });
       scopeKey = state.formScopeKey;
       return createElement(SpotTradingProvider, { value: state.trading, children:
         createElement(SpotStoreProvider, { initialState: state.initialState, children:
@@ -152,7 +152,7 @@ describe("provider endpoint scope", () => {
       expect(currentOrders?.all).toEqual([accepted]);
       expect(JSON.parse(store!.getState().orders.key!)[5]).toBe(developmentApi);
       expect(createClient).toHaveBeenLastCalledWith(Partners.Quick, 137,
-        { disableAnalytics: true, apiUrl: developmentApi }, expect.anything());
+        { disableAnalytics: true, apiUrl: developmentApi, displayFeePercent: 0.25 }, expect.anything());
       expect(store!.getState().state.currentExecution.phase).toBe(ExecutionPhase.PREPARING);
     } finally {
       await act(async () => root.unmount());

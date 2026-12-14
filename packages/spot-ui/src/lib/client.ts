@@ -136,6 +136,8 @@ export interface ClientGetOrderParams {
 }
 
 export interface CreateClientOptions {
+  /** Displayed fee percentage for configuration analytics (0.25 means 0.25%). */
+  displayFeePercent?: number;
   /** Disable all analytics events for this client. Defaults to false. */
   disableAnalytics?: boolean;
   /** Base URL for order submission, status, and history. Configuration and quotes always use production v2. */
@@ -388,7 +390,7 @@ export const createClient = async (
     observe(() => configurationAnalytics.onConfigurationError(error));
     throw error;
   }
-  observe(() => analytics.init(partner, rePermitData));
+  observe(() => analytics.init(partner, rePermitData, options.displayFeePercent));
   const spenderAddress = rePermitData.domain.verifyingContract;
   const exchangeAddress = rePermitData.order.witness.exchange.adapter;
 
@@ -446,6 +448,7 @@ export const createClient = async (
       deadlineMillis: Number(order.deadline) * 1000,
       fillDelayMillis: values.fillDelayMillis,
       slippagePercent: values.slippageBps / 100,
+      displayFeePercent: form.fees?.percentage,
       totalTrades: values.totalTrades,
       isMarketOrder: values.isMarketOrder,
     }));

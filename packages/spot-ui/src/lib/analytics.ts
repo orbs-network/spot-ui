@@ -9,8 +9,8 @@ const BI_ENDPOINT = `https://bi.orbs.network/putes/twap-ui-${BI_VERSION}`;
 const BI_TIMEOUT_MILLIS = 5_000;
 const browserSessions = new WeakMap<Window, string>();
 
-let UI_VERSION = "unknown";
-export function setUIVersion(version: string): void { UI_VERSION = version; }
+let spotReactSdkVersion: string | undefined;
+export function setUIVersion(version: string): void { spotReactSdkVersion = version; }
 
 /** Safe context only: signatures, typed-data messages, and complete orders are never payload fields. */
 export interface AnalyticsContext {
@@ -31,6 +31,7 @@ export interface AnalyticsContext {
   deadlineMillis?: number;
   fillDelayMillis?: number;
   slippagePercent?: number;
+  displayFeePercent?: number;
   isMarketOrder?: boolean;
   orderType?: OrderType | "SWAP";
   orderId?: string;
@@ -48,7 +49,7 @@ interface Data {
   eventSequence?: number;
   eventTimestampMillis?: number;
   sdkVersion?: string;
-  uiVersion?: string;
+  reactSdkVersion?: string;
   origin?: string;
   action?: Action;
   actionError?: string;
@@ -104,6 +105,8 @@ interface Data {
   srcChunkAmount?: string;
   module?: OrderType | "SWAP";
   slippage?: number;
+  displayFeePercent?: number;
+  feeAmountRaw?: string;
   orderType?: "market" | "limit";
   partner?: string;
   adapter?: Address;
@@ -118,6 +121,7 @@ interface Data {
   spender?: Address;
   exchangeRef?: Address;
   exchangeShare?: number;
+  feepercent?: number;
   exchangeData?: Hex;
   configFreshness?: number;
   configExclusivity?: number;
@@ -165,29 +169,29 @@ function getOrigin(): string | undefined {
 }
 function baseData(): Data {
   const operationId = generateId("operation");
-  return { _id: operationId, operationId, sdkVersion: pkg.version, uiVersion: UI_VERSION, origin: getOrigin() };
+  return { _id: operationId, operationId, sdkVersion: pkg.version, origin: getOrigin() };
 }
 const TRADE_FIELDS = [
   "fromTokenAddress", "fromTokenSymbol", "toTokenAddress", "toTokenSymbol", "fromTokenAmount",
   "chunksAmount", "minDstAmountOutPerTrade", "triggerPricePerTrade", "deadline", "fillDelay",
-  "srcChunkAmount", "slippage", "orderType",
+  "srcChunkAmount", "slippage", "displayFeePercent", "orderType",
 ] as const satisfies readonly (keyof Data)[];
-const COMMON_FIELDS = ["sdkVersion", "uiVersion", "origin", "partner", "chainId", "walletAddress", "module"] as const;
+const COMMON_FIELDS = ["sdkVersion", "origin", "partner", "chainId", "walletAddress", "module"] as const;
 const ERROR_FIELDS = ["actionError", "errorCode", "errorStatus", "errorServiceCode"] as const;
 const QUOTE_FIELDS = ["quoteUser", "fromTokenAddress", "toTokenAddress", "fromTokenAmount", "slippage", "requestedOutputAmountRaw", "quoteMode"] as const;
 const SETTLEMENT_FIELDS = ["orderHash", "filledInputAmountRaw", "filledOutputAmountRaw"] as const;
 const CANCELLATION_FIELDS = ["orderHash", "cancelOrderId", "cancelOrderVersion"] as const;
 const EVENT_FIELDS: Readonly<Record<string, readonly (keyof Data)[]>> = {
   "configuration.loaded": [
-    "adapter", "executor", "reactor", "repermit", "spender", "exchangeRef", "exchangeShare",
+    "adapter", "executor", "reactor", "repermit", "spender", "exchangeRef", "exchangeShare", "feepercent",
     "domainName", "domainVersion", "primaryType", "configExclusivity",
   ],
   "execution.requested": TRADE_FIELDS,
   "order.requested": TRADE_FIELDS,
   "order.prepared": TRADE_FIELDS,
   "quote.requested": QUOTE_FIELDS,
-  "quote.reused": QUOTE_FIELDS,
-  "quote.succeeded": ["fromTokenAmount", "requestedOutputAmountRaw", "quoteMode"],
+  "quote.reused": [...QUOTE_FIELDS, "feeAmountRaw"],
+  "quote.succeeded": ["fromTokenAmount", "requestedOutputAmountRaw", "quoteMode", "feeAmountRaw"],
   "quote.rejected": ["reviewedMinimumOutputAmountRaw", "freshMinimumOutputAmountRaw"],
   "wrap.requested": ["wrapAmountRaw"],
   "wrap.succeeded": ["wrapTxHash"],
@@ -291,10 +295,10 @@ function contextData(context: AnalyticsContext): Partial<Data> {
     requestedOutputAmountRaw: "requestedOutputAmountRaw", quoteMode: "quoteMode",
     inputAmountPerTradeRaw: "srcChunkAmount", triggerOutputAmountPerTradeRaw: "triggerPricePerTrade",
     totalTrades: "chunksAmount", deadlineMillis: "deadline", fillDelayMillis: "fillDelay",
-    slippagePercent: "slippage", orderType: "module", orderId: "orderHash", quoteUser: "quoteUser",
+    displayFeePercent: "displayFeePercent", slippagePercent: "slippage", orderType: "module", orderId: "orderHash", quoteUser: "quoteUser",
   } as const;
   const numericFields = new Set<keyof typeof fields>([
-    "chainId", "totalTrades", "deadlineMillis", "fillDelayMillis", "slippagePercent",
+    "chainId", "totalTrades", "deadlineMillis", "fillDelayMillis", "slippagePercent", "displayFeePercent",
   ]);
   const result: Record<string, unknown> = {};
   for (const [source, target] of Object.entries(fields)) {
@@ -410,7 +414,6 @@ export class Analytics {
     operation.moduleImportKey = this.moduleImportKey;
     operation.data = {
       ...operation.data, ...operation.configDetails, ...contextData(context),
-      uiVersion: this.data.uiVersion && this.data.uiVersion !== "unknown" ? this.data.uiVersion : UI_VERSION,
       origin: this.data.origin ?? getOrigin(), sdkVersion: pkg.version, _id: operation.data._id,
     };
     return operation;
@@ -419,6 +422,7 @@ export class Analytics {
   private captureEvent(eventName: string, values: Partial<Data>): LogPayload {
     return primitiveLogPayload({
       ...selectData(this.data, COMMON_FIELDS),
+      reactSdkVersion: spotReactSdkVersion,
       ...selectEventData(eventName, values, this.data),
       // Inferred swap context belongs to this event, not to a reusable reporter.
       ...(this.data.module === undefined && eventName.startsWith("settlement.") ? { module: "SWAP" } : {}),
@@ -518,10 +522,10 @@ export class Analytics {
       ...selectData(contextData(context), [...COMMON_FIELDS, ...QUOTE_FIELDS]), action: "quote",
     });
   }
-  onQuoteSuccess({ reused = false, context }: { reused?: boolean; context?: AnalyticsContext } = {}): void {
+  onQuoteSuccess({ reused = false, context, feeAmountRaw }: { reused?: boolean; context?: AnalyticsContext; feeAmountRaw?: string } = {}): void {
     const quote = selectData(context ? contextData(context) : this.data, QUOTE_FIELDS);
     void this.emitEvent(reused ? "quote.reused" : "quote.succeeded", {
-      ...CLEAR_ERROR_FIELDS, ...quote, action: "quote", quoteSuccess: true, quoteReused: reused,
+      ...CLEAR_ERROR_FIELDS, ...quote, feeAmountRaw, action: "quote", quoteSuccess: true, quoteReused: reused,
     });
   }
   onQuoteError(error: unknown): void {
@@ -614,8 +618,12 @@ export class Analytics {
   onSignOrderError(error: unknown): void { this.reportFailure("signing.failed", error, "signing", { action: "sign order" }); }
   onSignOrderSuccess(_signature: string): void { void this.emitEvent("signing.succeeded", { ...CLEAR_ERROR_FIELDS, action: "sign order" }); }
 
-  init(partner: string, permitData: RePermitData): void {
-    const details = getFetchedConfigDetails(permitData, partner), key = JSON.stringify(details);
+  init(partner: string, permitData: RePermitData, displayFeePercent?: number): void {
+    const details = getFetchedConfigDetails(permitData, partner);
+    if (typeof displayFeePercent === "number" && Number.isFinite(displayFeePercent)) {
+      details.feepercent = displayFeePercent;
+    }
+    const key = JSON.stringify(details);
     if (key === this.moduleImportKey) return;
     this.moduleImportKey = key;
     this.configDetails = details;

@@ -144,7 +144,10 @@ export const fetchQuote = async (
     observe(() => reporter.onQuoteRequest(context));
     const quote = await fetchSwapQuote(params);
     params.signal?.throwIfAborted();
-    observe(() => reporter.onQuoteSuccess({ context: { ...context, inputAmountRaw: quote.request.inAmount } }));
+    observe(() => reporter.onQuoteSuccess({
+      context: { ...context, inputAmountRaw: quote.request.inAmount },
+      feeAmountRaw: quote.feeAmount,
+    }));
     return quote;
   } catch (error) {
     const aborted = params.signal?.aborted || isQuoteAbortError(error);
