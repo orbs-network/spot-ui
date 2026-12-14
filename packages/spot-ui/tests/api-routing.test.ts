@@ -35,6 +35,26 @@ describe("order-service endpoint routing", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+  it("preserves a custom partner ID in configuration, quotes, and history", async () => {
+    const partner = "My-DEX";
+    const requests: URL[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      requests.push(url);
+      if (url.pathname.endsWith("/config")) return Response.json(configuration());
+      if (url.pathname.endsWith("/quote")) return Response.json(quotePayload);
+      return Response.json({ orders: [] });
+    });
+
+    const client = await createClient(partner, 137, { disableAnalytics: true });
+    expect(client.partner).toBe(partner);
+    await client.getQuote(quoteParams);
+    const history = await client.getOrders({ account, getv1orders: false });
+    expect(history.legacyLoaded).toBe(false);
+    expect(requests.map(url => url.searchParams.get("partner") ?? url.searchParams.get("exchange")))
+      .toEqual([partner, partner, partner]);
+  });
+
   it("uses production configuration and quotes while custom submission and history stay isolated", async () => {
     let submittedOrder: RePermitOrder;
     const signedOrder = () => ({

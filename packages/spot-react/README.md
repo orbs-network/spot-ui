@@ -78,7 +78,7 @@ comes from this validated response; initialization failures retain the requested
 partner/chain context. The demo's GitHub partner-list fetch is
 local to the web app and is not an SDK dependency.
 
-Every DEX needs a member of the exported `Partners` enum and a server-side Orbs Spot configuration for its supported chains. The SDK fetches contract and adapter addresses from that configuration. If the DEX is not configured yet, contact [@dTWAPSupportGroup](https://t.me/dTWAPSupportGroup) before integrating.
+Pass your DEX’s configured partner ID as a string, such as `partner="my-dex"`, or use an exported constant such as `Partners.Quick`. Each partner ID needs a server-side Orbs Spot configuration for its supported chains. The SDK fetches contract and adapter addresses from that configuration. If the DEX is not configured yet, contact [@dTWAPSupportGroup](https://t.me/dTWAPSupportGroup) before integrating.
 
 ### RePermit configuration security
 
@@ -394,7 +394,7 @@ Use the connected wallet chain as the source of truth. When it is absent or unsu
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `partner` | `Partners` | Yes | DEX partner enum |
+| `partner` | `string` | Yes | Configured DEX partner ID, e.g. `Partners.Quick` or `"my-dex"` |
 | `orderType` | `OrderType` | Yes | `TWAP`, `LIMIT`, `STOP_LOSS`, or `TAKE_PROFIT`; excludes `SWAP` |
 | `inputAmountUi` | `string` | Yes | User-entered input-token amount |
 | `priceProtectionPercent` | `number` | Yes | Price Protection percentage for advanced orders |
@@ -871,7 +871,7 @@ function CancelButton({ order }) {
 }
 ```
 
-Cancellation uses the initialized client for both v1 and v2 orders, keeping request construction on one path; `disabled` remains true while that client is loading or unavailable. History starts after client initialization and uses the configured chain and partner. The `exchange` filter is the exact `Partners` enum value: `Partners.Quick` sends `quick`, with no adapter address appended. When `supportLegacyOrders` is enabled, v1 history is loaded once and retained while v2 history continues polling.
+Cancellation uses the initialized client for both v1 and v2 orders, keeping request construction on one path; `disabled` remains true while that client is loading or unavailable. History starts after client initialization and uses the configured chain and partner. The `exchange` filter is the exact partner ID: `Partners.Quick` sends `quick`, with no adapter address appended. When `supportLegacyOrders` is enabled, v1 history is loaded once and retained while v2 history continues polling.
 
 Order history is available directly from `useOrders()`. The query is enabled only while a component using this hook is mounted:
 

@@ -17,10 +17,9 @@ export {
 import { createClient, type CreateClientOptions, type SpotClient } from "./lib/client";
 import { bindClientCreationAnalytics } from "./lib/internal/client";
 import type { SpotAnalytics } from "./lib/analytics";
-import type { Partners } from "./lib/types";
 
 export function createClientWithAnalytics(
-  partner: Partners, chainId: number, options: CreateClientOptions = {}, analytics?: SpotAnalytics,
+  partner: string, chainId: number, options: CreateClientOptions = {}, analytics?: SpotAnalytics,
 ): Promise<SpotClient> {
   const internalOptions = { ...options };
   if (analytics) bindClientCreationAnalytics(internalOptions, analytics);

@@ -37,7 +37,6 @@ import type {
   Address,
   DeepReadonly,
   Order,
-  Partners,
   RePermitData,
   RePermitOrder,
   TimeDuration,
@@ -169,7 +168,7 @@ export interface PrepareSwapParams {
 /** Reusable protocol configuration and order operations for one partner and chain. */
 export interface SpotClient {
   /** Partner selected when this client was created. */
-  readonly partner: Partners;
+  readonly partner: string;
   /** EVM chain used for configuration, signing, submission, and account history. */
   readonly chainId: number;
   /** Captured order-service base URL used for submission, status, history, and recovery. */
@@ -369,7 +368,7 @@ const createOrderRequests = (
  * // Use client.spenderAddress for ERC-20 approvals on this chain.
  */
 export const createClient = async (
-  partner: Partners,
+  partner: string,
   chainId: number,
   options: CreateClientOptions = {},
 ): Promise<SpotClient> => {

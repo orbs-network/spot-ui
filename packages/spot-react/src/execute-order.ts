@@ -5,7 +5,6 @@ import {
   type CalculatedOrderForm,
   type Order,
   type SpotClient,
-  type Partners,
 } from "@orbs-network/spot-ui";
 import { isNativeAddress, toAmountUI } from "@orbs-network/spot-ui/internal";
 import { isTxRejected } from "./wallet-interaction-error";
@@ -57,7 +56,7 @@ export interface ExecuteOrderParams extends ExecutionStoreActions {
   wrappedNativeToken?: Token;
   form: CalculatedOrderForm;
   client?: SpotClient;
-  partner?: Partners;
+  partner?: string;
   walletInteractions: WalletInteractions;
   callbacks?: Callbacks;
   addNewOrder: (order: Order) => void;

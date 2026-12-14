@@ -151,7 +151,7 @@ export interface AdvancedOrdersProviderProps {
   walletInteractions: WalletInteractions;
   chainId?: number;
   account?: Address;
-  partner: Partners;
+  partner: string;
   /** Trusted order-service base URL. Omit to use the SDK production endpoint. */
   apiUrl?: string;
   /** Disable analytics for clients created by this provider. Defaults to false. */
@@ -199,7 +199,7 @@ export type OrderExecutionState = {
   executionId?: number;
   phase: ExecutionPhase;
   account?: Address;
-  partner?: Partners;
+  partner?: string;
   /** Original client retained for read-only settlement recovery after wallet changes. */
   client?: SpotClient;
   /** Captured order service for wallet-independent settlement and recovery. */

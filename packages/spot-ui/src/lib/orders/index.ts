@@ -1,4 +1,4 @@
-import { Order, Partners } from "../types";
+import type { Order } from "../types";
 import { SpotError } from "../errors";
 import { getApiEndpoint } from "../api-config";
 import { getTwapConfig } from "./legacy-twap-config";
@@ -12,7 +12,7 @@ export interface GetOrdersParams {
   /** Omit to fetch orders for all swappers. */
   swapper?: string;
   /** Omit to fetch orders across all exchanges. */
-  exchange?: Partners;
+  exchange?: string;
   /** Zero-based page sent to each order-sink service; omitted uses the service default. */
   page?: number;
   /** Positive page size per service, rather than a limit on the merged result. */
@@ -35,7 +35,7 @@ export interface GetOrdersParams {
  * when the other service is unavailable.
  * @throws If pagination is invalid, the request is aborted, or all requested services fail.
  * @example
- * const orders = await getOrders({ chainId: 137, swapper: account, exchange: Partners.Quick });
+ * const orders = await getOrders({ chainId: 137, swapper: account, exchange: string.Quick });
  */
 export const getOrders = async ({
   chainId,
@@ -70,7 +70,7 @@ export interface GetClientOrdersParams {
   /** Positive number of legacy orders requested per page. */
   limit?: number;
   chainId: number;
-  partner: Partners;
+  partner: string;
   /** Wallet address that created the orders; omit to include all wallets. */
   account?: string;
   /** Include legacy TWAP subgraph history where configured. Defaults to true. */

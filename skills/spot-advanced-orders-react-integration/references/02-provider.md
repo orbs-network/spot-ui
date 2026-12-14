@@ -279,7 +279,7 @@ If the DEX quote stores the quoted input amount in raw units instead of the user
 
 | Prop | Type | Required | Description |
 | --- | --- | --- | --- |
-| `partner` | `Partners` | Yes | DEX partner enum |
+| `partner` | `string` | Yes | Configured DEX partner ID, e.g. `Partners.Quick` or `"my-dex"` |
 | `orderType` | `OrderType` | Yes | `TWAP`, `LIMIT`, `STOP_LOSS`, or `TAKE_PROFIT`; excludes `SWAP` |
 | `inputAmountUi` | `string` | Yes | User-entered input-token amount |
 | `priceProtectionPercent` | `number` | Yes | Price Protection percentage for advanced orders |

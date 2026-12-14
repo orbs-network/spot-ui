@@ -1,4 +1,4 @@
-import { OrderType, OrderStatus, OrderVariant, type Address, type Hex, type Order, type Partners, type RePermitData, type RePermitOrder, type Token } from "./types";
+import { OrderType, OrderStatus, OrderVariant, type Address, type Hex, type Order, type RePermitData, type RePermitOrder, type Token } from "./types";
 import pkg from "../../package.json";
 import { observe } from "./observe";
 import { getOrderEpochSeconds } from "./order-timing";
@@ -16,7 +16,7 @@ export function setUIVersion(version: string): void { UI_VERSION = version; }
 export interface AnalyticsContext {
   account?: string;
   chainId?: number;
-  partner?: Partners;
+  partner?: string;
   inputTokenAddress?: string;
   inputTokenSymbol?: string;
   outputTokenAddress?: string;
@@ -105,7 +105,7 @@ interface Data {
   module?: OrderType | "SWAP";
   slippage?: number;
   orderType?: "market" | "limit";
-  partner?: Partners;
+  partner?: string;
   adapter?: Address;
   executor?: Address;
   reactor?: Address;
@@ -307,7 +307,7 @@ function contextData(context: AnalyticsContext): Partial<Data> {
   if (typeof context.isMarketOrder === "boolean") result.orderType = context.isMarketOrder ? "market" : "limit";
   return result as Partial<Data>;
 }
-function getFetchedConfigDetails(permitData: RePermitData, partner: Partners): Partial<Data> {
+function getFetchedConfigDetails(permitData: RePermitData, partner: string): Partial<Data> {
   const { witness } = permitData.order;
   return {
     partner, adapter: witness.exchange.adapter, executor: witness.executor, reactor: witness.reactor,
@@ -614,7 +614,7 @@ export class Analytics {
   onSignOrderError(error: unknown): void { this.reportFailure("signing.failed", error, "signing", { action: "sign order" }); }
   onSignOrderSuccess(_signature: string): void { void this.emitEvent("signing.succeeded", { ...CLEAR_ERROR_FIELDS, action: "sign order" }); }
 
-  init(partner: Partners, permitData: RePermitData): void {
+  init(partner: string, permitData: RePermitData): void {
     const details = getFetchedConfigDetails(permitData, partner), key = JSON.stringify(details);
     if (key === this.moduleImportKey) return;
     this.moduleImportKey = key;

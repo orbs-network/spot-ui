@@ -62,6 +62,7 @@ describe("AdvancedOrdersProvider boundary", () => {
   });
 
   it("excludes swaps from the provider's order type", () => {
+    expectTypeOf<AdvancedOrdersProviderProps["partner"]>().toEqualTypeOf<string>();
     expectTypeOf<AdvancedOrdersProviderProps["orderType"]>().toEqualTypeOf<OrderType>();
     expect(publicApi.OrderType).not.toHaveProperty("SWAP");
     expect(Object.values(publicApi.OrderType)).toEqual(["TWAP", "LIMIT", "STOP_LOSS", "TAKE_PROFIT"]);

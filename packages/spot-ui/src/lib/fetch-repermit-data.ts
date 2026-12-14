@@ -1,7 +1,7 @@
 import { getRePermitConfigEndpoint } from "./api-config";
 import { SpotError } from "./errors";
 import { assertRePermitConfiguration } from "./repermit-configuration";
-import type { Partners, RePermitData } from "./types";
+import type { RePermitData } from "./types";
 
 const CONFIG_CACHE_TTL_MILLIS = 60_000;
 const MAX_CACHED_CONFIGS = 32;
@@ -12,7 +12,7 @@ interface ConfigCacheEntry {
 const configurationCache = new Map<string, ConfigCacheEntry>();
 
 const loadRePermitData = async (
-  partner: Partners,
+  partner: string,
   chainId: number,
   endpoint: string,
 ): Promise<RePermitData> => {
@@ -59,7 +59,7 @@ const loadRePermitData = async (
 };
 
 /** Share requests and validated templates for one minute; each caller owns its deep copy. */
-export const fetchRePermitData = async (partner: Partners, chainId: number, apiUrl?: string): Promise<RePermitData> => {
+export const fetchRePermitData = async (partner: string, chainId: number, apiUrl?: string): Promise<RePermitData> => {
   const endpoint = getRePermitConfigEndpoint(apiUrl);
   const key = JSON.stringify([endpoint, partner, chainId]);
   const now = Date.now();

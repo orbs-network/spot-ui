@@ -464,7 +464,7 @@ integer strings. Format them with the relevant token's decimals. `OrderFilter`
 provides `All`, `Open`, `Completed`, `Cancelled`, and `Expired`.
 
 Configured history queries both order-sink v2 and the older order-sink service by
-default. The `exchange` filter uses the `Partners` enum value:
+default. The `exchange` filter uses the exact partner ID:
 `Partners.Quickswap` sends `quick`, with no adapter address appended.
 `getv1orders: false` limits it to order-sink v2. Separately,
 `legacyOrders: false` excludes legacy TWAP subgraph history. Both default to
@@ -478,7 +478,7 @@ cached separately from current-order polling. Configured-history `page` and
 For standalone order-sink searches, use `getOrders({ chainId, swapper, exchange,
 page, limit, signal, getv1orders })`. This root export returns `Order[]`, unlike
 the configured client's `{ orders, legacyLoaded }` result. Omitted filters include all values.
-`exchange` accepts a `Partners` value. Its `page` is zero-based, `limit` is a
+`exchange` accepts a partner ID string. Its `page` is zero-based, `limit` is a
 positive integer, and pagination is forwarded to each selected service. Merged
 results can exceed one service's limit. Standalone searches do not query legacy
 TWAP subgraphs.

@@ -12,7 +12,6 @@ import {
   type Eip712TypedData,
   type Hex,
   type PreparedOrder,
-  type Partners,
   type SpotClient,
   type SwapQuote,
   type Token,
@@ -28,7 +27,7 @@ export interface SpotWalletPort {
 }
 
 export interface SpotIntegrationOptions {
-  partner: Partners;
+  partner: string;
   chainId: number;
   wallet: SpotWalletPort;
 }

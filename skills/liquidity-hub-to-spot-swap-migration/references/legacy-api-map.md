@@ -8,7 +8,7 @@ Use this map to inspect an existing Liquidity Hub adapter. Confirm the host's in
 | --- | --- |
 | `@orbs-network/liquidity-hub-sdk` | `@orbs-network/spot-ui`, or public core re-exports from an existing `@orbs-network/spot-react` install. No swap provider is required. |
 | Synchronous `createClient({ partner, chainId, ... })` / `LiquidityHubClient` | `await createClient(partner, chainId, options)` / `SpotClient`; reuse a host-managed resource for the actual partner/chain and retry rejected initialization. |
-| Free-form normalized partner string | Verify a supported `Partners` value and backend activation; do not invent a mapping or substitute another DEX. |
+| Free-form normalized partner string | Verify a supported Spot partner ID and backend activation; do not invent a mapping or substitute another DEX. |
 | `blockAnalytics` | `disableAnalytics` on client creation; use `client.getQuote` so quote reporting follows that policy. |
 | Hub `apiUrl`, chain-specific defaults, `lhOverrideApiUrl` | Spot's default order service, or an explicitly trusted Spot `apiUrl`. Spot does not read legacy storage or page parameters. A custom base URL must be absolute HTTP(S), without credentials, query, or fragment; a legacy relative proxy is incompatible as-is. |
 | Global `permit2Address` | `client.spenderAddress`, loaded from validated Spot configuration. Reread allowance for this spender; a Permit2 approval cannot be reused. |

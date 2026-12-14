@@ -1,4 +1,3 @@
-import type { Partners } from "./types";
 import { createAnalytics, type AnalyticsContext, type SpotAnalytics } from "./analytics";
 import { observe } from "./observe";
 import { isQuoteAbortError, QuoteError } from "./quote-error";
@@ -11,7 +10,7 @@ interface SwapQuoteBaseParams {
   /** Active chain ID, normally taken from a reused SpotClient. */
   chainId: number;
   /** Spot integration partner, matching the client used to submit the order. */
-  partner: Partners;
+  partner: string;
   /** ERC-20 input address; use the chain's wrapped token for native input. */
   inToken: string;
   /** Output token address on the selected chain. */

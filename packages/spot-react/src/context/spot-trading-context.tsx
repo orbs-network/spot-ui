@@ -1,7 +1,6 @@
 import { createContext, useContext, type ReactNode } from "react";
 import {
   type Address,
-  type Partners,
   type OrderType,
 } from "@orbs-network/spot-ui";
 import type {
@@ -19,7 +18,7 @@ export interface SpotTradingState {
   account?: Address;
   noLiquidity?: boolean;
   inputAmountUi: string;
-  partner: Partners;
+  partner: string;
   apiUrl?: string;
   disableAnalytics: boolean;
   minTradeSizeUsd: number;

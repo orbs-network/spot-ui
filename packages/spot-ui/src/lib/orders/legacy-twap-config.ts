@@ -445,7 +445,7 @@ const indexTwapConfigsByChain = (
   new Map(configs.map((config) => [config.chainId, config]));
 
 const LEGACY_TWAP_CONFIGS_BY_SPOT_PARTNER: Partial<
-  Record<Partners, ReadonlyMap<number, Config>>
+  Record<string, ReadonlyMap<number, Config>>
 > = {
   [Partners.Pancake]: indexTwapConfigsByChain([
     Configs.PancakeSwap,
@@ -478,9 +478,10 @@ const LEGACY_TWAP_CONFIGS_BY_SPOT_PARTNER: Partial<
 
 /** Returns the legacy TWAP config for an exact Spot partner and chain pair. */
 export const getTwapConfig = (
-  partner: Partners,
+  partner: string,
   chainId: number,
 ): Config | undefined => {
+  if (!Object.prototype.hasOwnProperty.call(LEGACY_TWAP_CONFIGS_BY_SPOT_PARTNER, partner)) return undefined;
   return LEGACY_TWAP_CONFIGS_BY_SPOT_PARTNER[partner]?.get(chainId);
 };
 

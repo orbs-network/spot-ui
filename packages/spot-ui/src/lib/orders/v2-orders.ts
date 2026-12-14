@@ -11,7 +11,6 @@ import {
   OrderV2,
   Order,
   OrderFill,
-  Partners,
 } from "../types";
 import BN from "bignumber.js";
 import { SpotError } from "../errors";
@@ -305,7 +304,7 @@ const fetchOrdersForTarget = async ({
   chainId?: number;
   signal?: AbortSignal;
   account?: string;
-  partner?: Partners;
+  partner?: string;
   page?: number;
   limit?: number;
   rejectInvalidOrders?: boolean;
@@ -372,7 +371,7 @@ export const getOrders = async ({
   chainId?: number;
   signal?: AbortSignal;
   account?: string;
-  partner?: Partners;
+  partner?: string;
   page?: number;
   limit?: number;
   getv1orders?: boolean;

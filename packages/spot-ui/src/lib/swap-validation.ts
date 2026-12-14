@@ -1,5 +1,4 @@
 import { snapshotSwapQuote, type SwapQuote } from "./quote";
-import type { Partners } from "./types";
 import { eqIgnoreCase, isNativeAddress } from "./utils";
 import { SpotError } from "./errors";
 import { getSlippageBps } from "./swap-amounts";
@@ -14,7 +13,7 @@ export interface ReviewedSwapInput {
 
 interface ValidationContext {
   chainId: number;
-  partner: Partners;
+  partner: string;
   account: string;
 }
 
@@ -26,7 +25,7 @@ const validateSwapQuote = (
   quote: SwapQuote,
   userAddress: string,
   chainId: number,
-  partner: Partners,
+  partner: string,
 ): void => {
   if (!quote.request || quote.request.chainId !== chainId || quote.request.partner !== partner) {
     throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Swap quote does not match the client chain or partner");
@@ -64,7 +63,7 @@ export const captureValidatedSwap = (
   quote: SwapQuote,
   userAddress: string,
   chainId: number,
-  partner: Partners,
+  partner: string,
 ): ReviewedSwapInput => {
   const context = quote && validatedQuotes.get(quote);
   if (context && context.chainId === chainId && context.partner === partner &&
