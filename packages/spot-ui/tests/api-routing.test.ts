@@ -13,14 +13,14 @@ const orderId = `0x${"f".repeat(64)}`;
 const quoteParams = { inToken: inputToken, outToken: outputToken, inAmount: "10", user: account, slippage: 0.5 };
 const quotePayload = { amountOut: "20", netAmountOut: "20", minimumAmountOut: "18", feeAmount: "0" };
 
-const configuration = (): RePermitData => ({
-  domain: { name: "RePermit", version: "1", chainId: 137, verifyingContract: spender },
+const configuration = (chainId = 137): RePermitData => ({
+  domain: { name: "RePermit", version: "1", chainId, verifyingContract: spender },
   primaryType: "Order", types: { Order: [{ name: "nonce", type: "uint256" }] },
   order: {
     permitted: { token: inputToken, amount: "0" }, spender, nonce: "0", deadline: "0",
     witness: {
       reactor: spender, executor: spender, exchange: { adapter, ref: adapter, share: 0, data: "0x" },
-      swapper: account, nonce: "0", deadline: "0", chainid: 137,
+      swapper: account, nonce: "0", deadline: "0", chainid: chainId,
       exclusivity: 0, epoch: 0, slippage: 0, freshness: 0,
       input: { token: inputToken, amount: "0", maxAmount: "0" },
       output: { token: outputToken, limit: "0", recipient: account },
@@ -34,6 +34,30 @@ describe("order-service endpoint routing", () => {
     vi.setSystemTime(new Date("2030-01-01T00:00:00Z"));
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it("attributes configuration and quote events to the client that emitted them", async () => {
+    const events: { eventName: string; setup?: string }[] = [];
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/config")) return Response.json(configuration(1));
+      if (url.pathname.endsWith("/quote")) return Response.json(quotePayload);
+      if (url.hostname !== "bi.orbs.network") throw new Error(`Unexpected request: ${input}`);
+      events.push(JSON.parse(String(init?.body)));
+      return new Response(null, { status: 204 });
+    });
+
+    const setups = ["desk/a & b", "denis2", undefined];
+    const clients = await Promise.all(setups.map(setup => createClient("analytics-test", 1, { setup })));
+    await Promise.all(clients.map(client => client.getQuote(quoteParams)));
+    await vi.advanceTimersByTimeAsync(0);
+
+    for (const eventName of ["configuration.loaded", "quote.requested", "quote.succeeded"]) {
+      const matching = events.filter(event => event.eventName === eventName);
+      expect(matching.map(event => event.setup)).toEqual(expect.arrayContaining(setups));
+      expect(matching).toHaveLength(setups.length);
+      expect(matching.find(event => event.setup === undefined)).not.toHaveProperty("setup");
+    }
+  });
 
   it("preserves a custom partner ID in configuration, quotes, and history", async () => {
     const partner = "My-DEX";
@@ -81,8 +105,10 @@ describe("order-service endpoint routing", () => {
     });
     vi.stubGlobal("fetch", network);
 
-    const custom = await createClient(Partners.Quickswap, 137, { apiUrl: `${customApi}/`, disableAnalytics: true });
+    const custom = await createClient(Partners.Quickswap, 137, { apiUrl: `${customApi}/`, disableAnalytics: true, setup: "desk/a & b" });
     const production = await createClient(Partners.Quick, 137, { disableAnalytics: true });
+    expect(custom.partner).toBe("launch");
+    expect(production.partner).toBe(Partners.Quick);
     expect(custom.apiUrl).toBe(customApi);
     expect(custom.spenderAddress).toBe(production.spenderAddress);
     expect(custom.exchangeAddress).toBe(production.exchangeAddress);
@@ -94,22 +120,33 @@ describe("order-service endpoint routing", () => {
     expect(accepted.id).toBe(orderId);
     await expect(custom.getOrder({ orderId })).resolves.toMatchObject({ id: orderId });
     await expect(custom.getOrders({ account })).resolves.toMatchObject({ orders: [{ id: orderId }], legacyLoaded: false });
-    await expect(getOrders({ apiUrl: customApi, chainId: 137, exchange: Partners.Quick, swapper: account }))
+    await expect(getOrders({ apiUrl: customApi, chainId: 137, exchange: Partners.Quick, swapper: account, setupId: "my-shop" }))
       .resolves.toMatchObject([{ id: orderId }]);
     await expect(production.getOrders({ account, legacyOrders: false }))
       .resolves.toEqual({ orders: [], legacyLoaded: false });
 
     const requests = network.mock.calls.map(([input]) => new URL(String(input)));
     expect(requests.map(url => `${url.origin}${url.pathname}`)).toEqual([
-      `${productionApi}/config`, `${productionApi}/quote`,
+      `${productionApi}/config`, `${productionApi}/config`, `${productionApi}/quote`,
       `${customApi}/orders/new`, `${customApi}/orders`, `${customApi}/orders`, `${customApi}/orders`,
       `${productionApi}/orders`, "https://order-sink.orbs.network/orders",
     ]);
-    expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ partner: "quick", chain: "137" });
-    expect(Object.fromEntries(requests[1]!.searchParams)).toEqual({ chainId: "137", partner: "quick" });
-    expect(Object.fromEntries(requests[3]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
-    expect(requests[4]!.searchParams.get("exchange")).toBe("quick");
-    expect(JSON.parse(String(network.mock.calls[1]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
+    expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ partner: "launch", chain: "137" });
+    expect(Object.fromEntries(requests[2]!.searchParams)).toEqual({ chainId: "137", partner: "launch" });
+    expect(requests[3]!.search).toBe("?setup=desk%2Fa%20%26%20b");
+    const submission = network.mock.calls[3]![1]!;
+    expect(submission.method).toBe("POST");
+    expect(JSON.parse(String(submission.body))).toEqual({ signature, order: prepared.order, status: "pending" });
+    const withoutSetup = await createClient(Partners.Quick, 137, { apiUrl: customApi, disableAnalytics: true });
+    const regularOrder = await withoutSetup.prepareSwap({ quote: await withoutSetup.getQuote(quoteParams), account });
+    await withoutSetup.submitSwap(regularOrder.order, signature);
+    expect(String(network.mock.calls.at(-1)?.[0])).toBe(`${customApi}/orders/new`);
+    expect(Object.fromEntries(requests[4]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
+    expect(requests[5]!.searchParams.get("setupId")).toBe("desk/a & b");
+    expect(requests[6]!.searchParams.get("setupId")).toBe("my-shop");
+    expect(requests.slice(7).every(url => !url.searchParams.has("setupId"))).toBe(true);
+    expect(requests[5]!.searchParams.get("exchange")).toBe("launch");
+    expect(JSON.parse(String(network.mock.calls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
   });
 
 });

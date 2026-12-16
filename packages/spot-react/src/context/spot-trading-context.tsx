@@ -20,6 +20,7 @@ export interface SpotTradingState {
   inputAmountUi: string;
   partner: string;
   apiUrl?: string;
+  setup?: string;
   disableAnalytics: boolean;
   minTradeSizeUsd: number;
   inputToken?: Token;

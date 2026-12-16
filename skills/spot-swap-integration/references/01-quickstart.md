@@ -22,6 +22,19 @@ const client = await createClient(partner, chainId);
 
 The client loads validated protocol configuration and exposes its `spenderAddress`, quote/preparation/submission APIs, status, and configured history. Reuse it through the host's resource/cache pattern for the actual partner and chain; do not initialize another client on every render or poll. Keep failed initialization retryable and invalidate the resource when partner/chain changes. Reporting policy is selected by `createClient(..., { disableAnalytics })`; direct hosts own wallet/tracking telemetry.
 
+### Optional setup ID
+
+For a setup-specific integration, pass the raw ID at client creation. The repo’s Next.js demo reads it from its environment.
+
+```ts
+const setup = process.env.NEXT_PUBLIC_SPOT_SETUP?.trim() || undefined;
+const client = await createClient(partner, chainId, { setup });
+```
+
+With `setup: "my-shop"`, `client.partner` is `"launch"`. Use that effective partner for quote matching and include the setup ID in host client and history cache keys. Omitting setup uses the supplied partner.
+
+The SDK encodes the ID in `POST /orders/new?setup=my-shop` and adds `setupId=my-shop` to order-history requests. Pass the prepared order and signature directly to `submitSwap`. Enabled SDK analytics events include the raw ID in `setup`. For standalone history, pass `getOrders({ setupId: setup, ...filters })`.
+
 ## Connect the swap lifecycle
 
 1. Convert the typed amount with verified token decimals using exact arithmetic. Use the wrapped ERC-20 address for a native input. For automatic/custom tolerance, resolve policy through [Slippage and pricing](03-slippage-and-pricing.md).

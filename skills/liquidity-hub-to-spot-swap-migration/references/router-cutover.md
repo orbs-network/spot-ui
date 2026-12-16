@@ -4,6 +4,8 @@ Use this reference when replacing a mature DEX's Liquidity Hub adapter. Preserve
 
 ## Preserve host configuration and slippage
 
+If the deployment has a Spot setup ID, pass it as `createClient(partner, chainId, { setup })`. The SDK selects `launch`, includes the encoded setup on submission, and filters configured history by `setupId`. Key the migrated client and its history by setup as well as chain and partner. Leave setup omitted for a regular DEX integration.
+
 Reuse the DEX's resolved automatic/custom tolerance. If it stores basis points, convert once before `client.getQuote`: `50` bps becomes `0.5` percent. The SDK uses that percentage for the quote and converts it to signed basis points during preparation. Do not add `getSwapSlippage`, a fixed 5% protection value, or an extra USD-price dependency merely because the protocol changed. Read back `quote.request.slippage`, then `prepared.quote.request.slippage`, for review.
 
 Check native legs independently: native input uses the verified wrapped ERC-20; native output uses the native address accepted by the installed service. A wrapped output address changes what the user receives. Keep alternate-recipient and trade-direction gating explicit.

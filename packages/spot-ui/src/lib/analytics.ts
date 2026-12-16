@@ -391,7 +391,12 @@ export class Analytics {
   moduleImportKey = "";
   data: Data = baseData();
 
-  constructor(disabled = false, private readonly operationScoped = false, policy?: SuppressionPolicy) {
+  constructor(
+    disabled = false,
+    private readonly operationScoped = false,
+    policy?: SuppressionPolicy,
+    private readonly setup?: string,
+  ) {
     this.policy = policy ?? { disabled, generation: 0, requests: new Set() };
     policies.set(this, this.policy);
     attributionScopes.set(this, {});
@@ -408,7 +413,7 @@ export class Analytics {
   }
 
   createOperation(context: AnalyticsContext = {}): SpotAnalytics {
-    const operation = new Analytics(false, true, this.policy);
+    const operation = new Analytics(false, true, this.policy, this.setup);
     attributionScopes.set(operation, attributionScopes.get(this)!);
     operation.configDetails = { ...this.configDetails };
     operation.moduleImportKey = this.moduleImportKey;
@@ -422,6 +427,7 @@ export class Analytics {
   private captureEvent(eventName: string, values: Partial<Data>): LogPayload {
     return primitiveLogPayload({
       ...selectData(this.data, COMMON_FIELDS),
+      setup: this.setup,
       reactSdkVersion: spotReactSdkVersion,
       ...selectEventData(eventName, values, this.data),
       // Inferred swap context belongs to this event, not to a reusable reporter.
@@ -719,11 +725,11 @@ export function createAnalyticsOperation(reporter: SpotAnalytics, context: Analy
 }
 
 /** Fresh client attribution with the provider's policy, never its previous trade/config data. */
-export function createClientAnalytics(parent?: SpotAnalytics, disabled = false): SpotAnalytics {
+export function createClientAnalytics(parent?: SpotAnalytics, disabled = false, setup?: string): SpotAnalytics {
   try {
     // An explicit client opt-out must not disable sibling clients sharing its provider.
     const policy = !disabled && parent ? policies.get(parent) : undefined;
-    return new Analytics(disabled || Boolean(parent?.isDisabled), false, policy);
+    return new Analytics(disabled || Boolean(parent?.isDisabled), false, policy, setup);
   } catch { return new Analytics(true); }
 }
 

@@ -23,6 +23,8 @@ export interface GetOrdersParams {
   getv1orders?: boolean;
   /** Explicit order-service base URL; defaults to production v2. */
   apiUrl?: string;
+  /** Filter order-sink history by setup ID. */
+  setupId?: string;
 }
 
 /**
@@ -46,6 +48,7 @@ export const getOrders = async ({
   signal,
   getv1orders,
   apiUrl,
+  setupId,
 }: GetOrdersParams = {}): Promise<Order[]> => {
   assertValidPagination(page, limit);
   const orders = await getV2Orders({
@@ -57,6 +60,7 @@ export const getOrders = async ({
     signal,
     getv1orders,
     apiUrl,
+    setupId,
   });
   return orders.sort((a, b) => b.createdAt - a.createdAt);
 };
@@ -81,6 +85,8 @@ export interface GetClientOrdersParams {
   rejectInvalidOrders?: boolean;
   /** Explicit order-service base URL; custom services exclude production legacy history. */
   apiUrl?: string;
+  /** Filter order-sink history by setup ID. */
+  setupId?: string;
 }
 
 const assertValidPagination = (page?: number, limit?: number): void => {
@@ -122,6 +128,7 @@ export const getClientOrders = async ({
   getv1orders = true,
   rejectInvalidOrders = false,
   apiUrl,
+  setupId,
 }: GetClientOrdersParams): Promise<AccountOrdersResult> => {
   
   assertValidPagination(page, limit);
@@ -151,6 +158,7 @@ export const getClientOrders = async ({
       getv1orders,
       rejectInvalidOrders,
       apiUrl,
+      setupId,
     }),
   ]);
   if (signal?.aborted) throw signal.reason;

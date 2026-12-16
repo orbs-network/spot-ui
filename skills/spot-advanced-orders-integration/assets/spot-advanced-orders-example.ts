@@ -3,6 +3,7 @@ import {
   calculateOrder,
   createClient,
   getQuote,
+  Partners,
   type CalculateOrderFormParams,
   type CalculatedOrderForm,
   type ClientGetQuoteParams,
@@ -28,6 +29,7 @@ export interface SpotWalletPort {
 
 export interface SpotIntegrationOptions {
   partner: string;
+  setup?: string;
   chainId: number;
   wallet: SpotWalletPort;
 }
@@ -78,7 +80,8 @@ export class SpotIntegration {
     if (this.isExecuting) return Promise.reject(new Error("Quotes are paused during execution"));
     // Standalone quoting keeps disconnected previews independent of /config.
     // With an initialized client, client.getQuote(params) supplies the same scope.
-    return getQuote({ ...params, chainId: this.options.chainId, partner: this.options.partner });
+    const { chainId, partner, setup } = this.options;
+    return getQuote({ ...params, chainId, partner: setup === undefined ? partner : Partners.Launch });
   }
 
   public calculateForm(
@@ -94,6 +97,7 @@ export class SpotIntegration {
     const nextClient = createClient(
       this.options.partner,
       this.options.chainId,
+      { setup: this.options.setup },
     ).catch((error: unknown) => {
       this.clientPromise = undefined;
       throw error;

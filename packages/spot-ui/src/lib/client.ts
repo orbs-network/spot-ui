@@ -125,7 +125,7 @@ export interface CancelOrderRequest {
 /** Order-history filters; chain and partner come from the client. */
 export type ClientGetOrdersParams = Omit<
   GetClientOrdersParams,
-  "chainId" | "partner" | "apiUrl"
+  "chainId" | "partner" | "apiUrl" | "setupId"
 >;
 
 export interface ClientGetOrderParams {
@@ -142,6 +142,8 @@ export interface CreateClientOptions {
   disableAnalytics?: boolean;
   /** Base URL for order submission, status, and history. Configuration and quotes always use production v2. */
   apiUrl?: string;
+  /** Selects the "launch" partner and includes this ID in the submission URL. */
+  setup?: string;
 }
 
 /** Options for submitting an order that the host has already signed. */
@@ -175,6 +177,7 @@ export interface SpotClient {
   readonly chainId: number;
   /** Captured order-service base URL used for submission, status, history, and recovery. */
   readonly apiUrl: string;
+  readonly setup?: string;
   /** Validated protocol template and EIP-712 domain loaded during initialization. */
   readonly rePermitData: RePermitData;
   /** RePermit contract address to use for ERC-20 allowance reads and approval transactions on this chain. */
@@ -359,7 +362,7 @@ const createOrderRequests = (
  * The host owns client caching and wallet connections. Analytics initializes after
  * configuration validation unless disabled through `options`.
  *
- * @param partner - DEX integration to load configuration for, such as `Partners.Quick`.
+ * @param requestedPartner - DEX integration to load configuration for, such as `Partners.Quick`.
  * @param chainId - Positive EVM chain ID, such as `137` for Polygon.
  * @param options - Optional analytics settings and trusted order-service base URL.
  * @returns Initialized client for preparing, submitting, looking up, and cancelling orders.
@@ -370,11 +373,13 @@ const createOrderRequests = (
  * // Use client.spenderAddress for ERC-20 approvals on this chain.
  */
 export const createClient = async (
-  partner: string,
+  requestedPartner: string,
   chainId: number,
   options: CreateClientOptions = {},
 ): Promise<SpotClient> => {
-  const analytics = createClientAnalytics(getClientCreationAnalytics(options), options.disableAnalytics);
+  const { setup } = options;
+  const partner = setup === undefined ? requestedPartner : "launch";
+  const analytics = createClientAnalytics(getClientCreationAnalytics(options), options.disableAnalytics, setup);
   const configurationAnalytics = createAnalyticsOperation(analytics, { partner, chainId });
   let apiUrl: string;
   let rePermitData: RePermitData;
@@ -564,7 +569,7 @@ export const createClient = async (
     const reporter = resolveAnalyticsReporter(analytics, getOrderAnalytics(order));
     observe(() => reporter.onOrderPrepared(order));
     bindOrderAnalytics(order, reporter);
-    const accepted = await submitOrderRequest(order, signature, reporter, options, apiUrl);
+    const accepted = await submitOrderRequest(order, signature, reporter, options, apiUrl, setup);
     return accepted;
   };
 
@@ -599,6 +604,7 @@ export const createClient = async (
       chainId,
       partner,
       apiUrl,
+      setupId: setup,
     }).then(result => {
       result.orders.forEach(bindTrackingAnalytics);
       return result;
@@ -628,6 +634,7 @@ export const createClient = async (
     partner,
     chainId,
     apiUrl,
+    setup,
     rePermitData,
     spenderAddress,
     exchangeAddress,

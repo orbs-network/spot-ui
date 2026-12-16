@@ -14,7 +14,10 @@ const { orders: allOrders } = await client.getOrders();
 
 `ClientGetOrdersParams` makes `account` optional. `client.getOrders()` and
 `client.getOrders({})` read across accounts for the configured chain and partner;
-pass `account` to filter one wallet.
+pass `account` to filter one wallet. A client created with `{ setup: "my-shop" }`
+also sends `setupId=my-shop` and uses `exchange=launch` on order-sink history requests.
+For standalone history, supply the filter explicitly, for example
+`getOrders({ setupId: "my-shop", swapper: account })`.
 
 V2 configured history uses one request per configured endpoint. The SDK supplies `chainId` and `exchange`, and adds `swapper` when `account` is provided. The `exchange` filter uses the exact partner ID: `Partners.Quickswap` sends `quick`, with no adapter address appended. The public `page` and `limit` options apply only to legacy history. Use `AbortSignal` when the host lifecycle can cancel an obsolete request. `legacyOrders` defaults to `true`; disable it only when the product intentionally excludes legacy TWAP orders.
 

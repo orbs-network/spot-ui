@@ -321,6 +321,7 @@ export enum Partners {
   Chronos = "chronos",
   Dragon = "dragon",
   Kodiak = "kodiak",
+  Launch = "launch",
   Lynex = "lynex",
   Nami = "nami",
   Newera = "newera",

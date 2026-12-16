@@ -14,6 +14,7 @@ export const submitOrder = async (
   analytics: SpotAnalytics,
   options: SubmitOrderOptions = {},
   apiUrl = getApiEndpoint(),
+  setup?: string,
 ): Promise<Order> => {
   // A preflight abort establishes that this call never sent the signed order.
   try {
@@ -48,7 +49,8 @@ export const submitOrder = async (
 
     let response: Response;
     try {
-      response = await fetch(`${apiUrl}/orders/new`, {
+      const query = setup === undefined ? "" : `?setup=${encodeURIComponent(setup)}`;
+      response = await fetch(`${apiUrl}/orders/new${query}`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

@@ -48,9 +48,9 @@ const configuration = (partner = Partners.Quick, chainId = 137): RePermitData =>
   },
 });
 
-const quote = (): SwapQuote => ({
+const quote = (partner: string = Partners.Quick): SwapQuote => ({
   request: {
-    chainId: 137, partner: Partners.Quick, inToken: inputTokenAddress,
+    chainId: 137, partner, inToken: inputTokenAddress,
     outToken: outputTokenAddress, inAmount: "10", user: account, slippage: 0.5,
   },
   receivedAt: Date.now(), amountOut: "20", netAmountOut: "20", minimumAmountOut: "18", feeAmount: "0",
@@ -72,10 +72,10 @@ const form = () => calculateOrder({
 });
 
 const orderParams = () => ({ form: form(), account, inputTokenAddress, outputTokenAddress });
-const client = () => createClient(Partners.Quick, 137, { apiUrl, disableAnalytics: true });
+const client = (setup?: string) => createClient(Partners.Quick, 137, { apiUrl, disableAnalytics: true, setup });
 const prepare = (spot: SpotClient, kind: "order" | "swap") => kind === "order"
   ? spot.prepareOrder(orderParams())
-  : spot.prepareSwap({ quote: quote(), account });
+  : spot.prepareSwap({ quote: quote(spot.partner), account });
 
 const acceptedOrder = (order: RePermitOrder) => buildV2Order({
   hash: `0xaccepted-${order.nonce}`, order, signature, timestamp: new Date().toISOString(),
@@ -140,7 +140,7 @@ describe("client manual signing", () => {
     await spot.submitSwap(prepared.order, signature);
     expect(submitOrder).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ witness: expect.objectContaining({ slippage: expectedBps }) }),
-      signature, expect.any(Object), undefined, apiUrl,
+      signature, expect.any(Object), undefined, apiUrl, undefined,
     );
   });
 
@@ -282,7 +282,7 @@ describe("client manual signing", () => {
   });
 
   it.each(["order", "swap"] as const)("prepares, signs inline, and submits a %s without wallet interactions", async kind => {
-    const spot = await client();
+    const spot = await client("denis2");
     const prepared = await prepare(spot, kind);
     expect(spot.spenderAddress).toBe(spender);
     expect(prepared.approvalRequest).toEqual({
@@ -303,7 +303,7 @@ describe("client manual signing", () => {
       : spot.submitOrder(prepared.order, signed, options));
 
     expect(signTypedData).toHaveBeenCalledExactlyOnceWith({ ...prepared.signingRequest.typedData, account });
-    expect(submitOrder).toHaveBeenCalledExactlyOnceWith(prepared.order, signature, expect.any(Object), options, apiUrl);
+    expect(submitOrder).toHaveBeenCalledExactlyOnceWith(prepared.order, signature, expect.any(Object), options, apiUrl, "denis2");
     expect(accepted.status).toBe(OrderStatus.Open);
     expect(accepted.maker).toBe(account);
     expect(getOrder).not.toHaveBeenCalled();

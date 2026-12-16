@@ -1,3 +1,4 @@
+import { Partners } from "@orbs-network/spot-react";
 import { StringParam, useQueryParam, useQueryParams } from "use-query-params";
 import { TABS } from "../types";
 import { useActiveChainId } from "./use-active-chain-id";
@@ -55,9 +56,11 @@ export const useSwapParams = () => {
     });
   }, [effectiveInput, effectiveOutput, setCurrencies]);
 
-  const selectedPartner = parsePartner(partner);
+  const setup = process.env.NEXT_PUBLIC_SPOT_SETUP?.trim() || undefined;
+  const selectedPartner = setup ? Partners.Launch : parsePartner(partner);
 
   return {
+    setup,
     apiUrl: devApi === null || devApi === "" || devApi === "true" || devApi === "1" ? DEV_API_URL : undefined,
     minTradeSizeUsd: parsePositiveNumber(minTradeSize),
     durationMinutes: parsePositiveNumber(duration),
