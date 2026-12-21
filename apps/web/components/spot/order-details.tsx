@@ -162,6 +162,12 @@ const OrderDetailsContainer = ({ children }: { children: ReactNode }) => {
   return children;
 };
 
+const AdditionalFee = ({ percent = 0 }: { percent?: number }) => {
+  const t = useTranslations();
+  if (percent <= 0) return null;
+  return <DetailRow title={t("additionalFee")}>{percent}%</DetailRow>;
+};
+
 const Fees = ({ fees, label, usd, outputTokenSymbol }: { fees?: string; label: string; usd?: string; outputTokenSymbol?: string }) => {
   const formattedValue = useFormatNumber({ value: fees });
 
@@ -180,6 +186,7 @@ export function OrderDetails({ children, className = "" }: { children?: ReactNod
 OrderDetails.Deadline = Deadline;
 OrderDetails.Duration = Duration;
 OrderDetails.Fees = Fees;
+OrderDetails.AdditionalFee = AdditionalFee;
 OrderDetails.TradeSize = TradeSize;
 OrderDetails.MinOutputAmount = MinOutputAmount;
 OrderDetails.TradesAmount = TradesAmount;

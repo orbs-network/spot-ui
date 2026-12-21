@@ -10,6 +10,7 @@ import {
   Steps,
   ExecutionPhase,
   ExecutionStatus,
+  useClient,
   useExecution,
   useOrderForm,
   type ParsedError,
@@ -144,6 +145,7 @@ const Main = () => {
   const t = useTranslations();
   const isSubmitted = Boolean(status) && !(isPreparingOrder && !totalSteps);
   const order = useOrderForm();
+  const { data: client } = useClient();
 
   return (
     <>
@@ -216,6 +218,7 @@ const Main = () => {
                 label={t("tradeIntervalLabel")}
                 tooltip={t("tradeIntervalTooltip")}
               />
+              <OrderDetails.AdditionalFee percent={client?.additionalFeePercent} />
               <OrderDetails.Recipient />
               {order.fees.raw && (
                 <OrderDetails.Fees

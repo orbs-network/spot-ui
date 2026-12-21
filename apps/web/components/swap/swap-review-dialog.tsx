@@ -79,6 +79,7 @@ export const SwapReviewDialog = ({ open, onOpenChange, review, execution, canCon
         <OrderDetails.DetailRow title="Slippage">
           {quote ? `${quote.request.slippage}%` : "—"}
         </OrderDetails.DetailRow>
+        <OrderDetails.AdditionalFee percent={shown.client.additionalFeePercent} />
         <OrderDetails.DetailRow title={t("recipient")}>
           <a href={getExplorerAddressUrl(shown.client.chainId, shown.account)} target="_blank" rel="noopener noreferrer">{makeEllipsisAddress(shown.account)}</a>
         </OrderDetails.DetailRow>
