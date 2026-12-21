@@ -11,8 +11,8 @@ interface SwapQuoteBaseParams {
   chainId: number;
   /** Spot integration partner, matching the client used to submit the order. */
   partner: string;
-  /** Optional setup ID sent in the quote URL. */
-  setup?: string;
+  /** Optional platform ID sent in the quote URL. */
+  platform?: string;
   /** ERC-20 input address; use the chain's wrapped token for native input. */
   inToken: string;
   /** Output token address on the selected chain. */
@@ -41,7 +41,7 @@ export type SwapQuoteParams = SwapQuoteBaseParams & (
 );
 
 /** Executable exact-input identity, including the server-resolved input for an output quote. */
-export type SwapQuoteRequest = Readonly<Omit<SwapQuoteBaseParams, "signal" | "apiUrl" | "setup"> & { inAmount: string }>;
+export type SwapQuoteRequest = Readonly<Omit<SwapQuoteBaseParams, "signal" | "apiUrl"> & { inAmount: string }>;
 
 /** Quote response with the request identity needed to validate later preparation. */
 export interface SwapQuote {
@@ -51,6 +51,20 @@ export interface SwapQuote {
   readonly requestedOutAmount?: string;
   /** Local receipt time in milliseconds, not a server guarantee of expiry. */
   readonly receivedAt: number;
+  /** Service partner name, which may differ from the request partner ID. */
+  partner: string;
+  platform?: string;
+  /** Executable input in base units, including the resolved input for output quotes. */
+  amountIn: string;
+  source?: string;
+  /** Fee breakdown when supplied by the quote service. Amounts are output-token base units. */
+  protocolFeeBps?: number;
+  protocolFeeAddress?: string;
+  protocolFeeAmount?: string;
+  /** Basis points including fractional bps, so 30.1 means 0.301%. */
+  platformFeeBps?: number;
+  platformFeeAddress?: string;
+  platformFeeAmount?: string;
   /** Service-reported USD value of the input amount as a decimal string, when available. */
   inputAmountUsd?: string;
   /** Raw output amount reported by the quote service. */

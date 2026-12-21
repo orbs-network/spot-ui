@@ -25,3 +25,4 @@ export function createClientWithAnalytics(
   if (analytics) bindClientCreationAnalytics(internalOptions, analytics);
   return createClient(partner, chainId, internalOptions);
 }
+export { fetchSpotConfig } from "./lib/spot-config";

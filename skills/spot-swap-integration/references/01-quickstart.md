@@ -22,18 +22,28 @@ const client = await createClient(partner, chainId);
 
 The client loads validated protocol configuration and exposes its `spenderAddress`, quote/preparation/submission APIs, status, and configured history. Reuse it through the host's resource/cache pattern for the actual partner and chain; do not initialize another client on every render or poll. Keep failed initialization retryable and invalidate the resource when partner/chain changes. Reporting policy is selected by `createClient(..., { disableAnalytics })`; direct hosts own wallet/tracking telemetry.
 
-### Optional setup ID
+### Optional platform ID
 
-For a setup-specific integration, pass the raw ID at client creation. The repo’s Next.js demo reads it from its environment.
+For a platform-specific integration, pass the raw ID at client creation. The repo’s Next.js demo reads it from its environment.
 
 ```ts
-const setup = process.env.NEXT_PUBLIC_SPOT_SETUP?.trim() || undefined;
-const client = await createClient(partner, chainId, { setup });
+const platform = process.env.NEXT_PUBLIC_SPOT_PLATFORM?.trim() || undefined;
+const client = await createClient(partner, chainId, { platform });
 ```
 
-With `setup: "my-shop"`, `client.partner` is `"launch"`. Use that effective partner for quote matching and include the setup ID in host client and history cache keys. Omitting setup uses the supplied partner.
+With `platform: "my-shop"`, `client.partner` is `"launch"`. Use that effective partner for quote matching and include the platform ID in host client and history cache keys. Omitting platform uses the supplied partner.
 
-The SDK encodes the ID in `POST /orders/new?setup=my-shop` and adds `setupId=my-shop` to order-history requests. Pass the prepared order and signature directly to `submitSwap`. Enabled SDK analytics events include the raw ID in `setup`. For standalone history, pass `getOrders({ setupId: setup, ...filters })`.
+At initialization, the client loads `protocolFeeBps` and `protocolFeePercent` from the Spot
+configuration for the chain and effective partner. It also exposes `platformFeeBps` and
+`platformFeePercent` (zero without a matching platform). For example, 30.1 bps equals
+0.301%. Use the quote's fee amounts for the specific swap. For the platform percentage,
+prefer `quote.platformFeeBps / 100` when present, including zero. Fall back to
+`client.platformFeePercent` when the quote omits the rate.
+
+Keep `quote.request.platform` with the reviewed quote. Preparing or refreshing a swap
+requires the same chain, partner, and platform, even when both clients use `launch`.
+
+The SDK encodes the ID in `POST /orders/new?platform=my-shop` and adds `platformId=my-shop` to order-history requests. Pass the prepared order and signature directly to `submitSwap`. Enabled SDK analytics events include the raw ID in `platform`. For standalone history, pass `getOrders({ platformId: platform, ...filters })`.
 
 ## Connect the swap lifecycle
 

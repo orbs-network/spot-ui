@@ -119,8 +119,8 @@ describe("provider endpoint scope", () => {
       useEffect(() => { currentClient = client.data; currentOrders = orders.data; store = api; }, [client, orders, api]);
       return null;
     };
-    const Harness = ({ apiUrl }: { apiUrl: string }) => {
-      const state = useAdvancedOrdersProviderState({ ...props, chainId: 137, account, apiUrl, disableAnalytics: true, displayFeePercent: 0.25 });
+    const Harness = ({ apiUrl, platform }: { apiUrl: string; platform?: string }) => {
+      const state = useAdvancedOrdersProviderState({ ...props, chainId: 137, account, apiUrl, platform, disableAnalytics: true, displayFeePercent: 0.25 });
       scopeKey = state.formScopeKey;
       return createElement(SpotTradingProvider, { value: state.trading, children:
         createElement(SpotStoreProvider, { initialState: state.initialState, children:
@@ -154,6 +154,12 @@ describe("provider endpoint scope", () => {
       expect(createClient).toHaveBeenLastCalledWith(Partners.Quick, 137,
         { disableAnalytics: true, apiUrl: developmentApi, displayFeePercent: 0.25 }, expect.anything());
       expect(store!.getState().state.currentExecution.phase).toBe(ExecutionPhase.PREPARING);
+
+      const platform = "denisDex";
+      createClient.mockResolvedValueOnce({ ...developmentClient, partner: "launch", platform });
+      await act(async () => root.render(createElement(Harness, { apiUrl: developmentApi, platform })));
+      expect(createClient).toHaveBeenLastCalledWith("launch", 137, expect.objectContaining({ platform }), expect.anything());
+      expect(JSON.parse(store!.getState().orders.key!)[6]).toBe(platform);
     } finally {
       await act(async () => root.unmount());
       createClient.mockRestore();

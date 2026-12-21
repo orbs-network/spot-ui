@@ -17,6 +17,7 @@ import { fetchQuote, type SwapQuote } from "../../spot-ui/src/lib/quote";
 import { submitOrder } from "../../spot-ui/src/lib/submit-order";
 import { OrderType, OrderStatus, OrderVariant, Partners, TimeUnit, type Order, type RePermitData, type RePermitOrder } from "../../spot-ui/src/lib/types";
 
+vi.mock("../../spot-ui/src/lib/spot-config", () => ({ fetchProtocolFeeBps: async () => 25 }));
 vi.mock("../../spot-ui/src/lib/fetch-repermit-data", () => ({ fetchRePermitData: vi.fn() }));
 vi.mock("../../spot-ui/src/lib/submit-order", () => ({ submitOrder: vi.fn() }));
 vi.mock("../../spot-ui/src/lib/orders/v2-orders", async (importOriginal) => ({
@@ -78,6 +79,7 @@ const configuration = (): RePermitData => ({
 });
 
 const quote = (): SwapQuote => ({
+  partner: Partners.Quick, amountIn: "10",
   request: {
     chainId: 137, partner: Partners.Quick, inToken: inputTokenAddress,
     outToken: outputTokenAddress, inAmount: "10", user: account, slippage: 0.5,
@@ -929,6 +931,7 @@ describe("React/DEX host execution sessions", () => {
   it.each([
     { field: "chain", changed: { chainId: 1 } },
     { field: "partner", changed: { partner: Partners.Thena } },
+    { field: "platform", changed: { platform: "different-shop" } },
     { field: "input token", changed: { inToken: "0x5555555555555555555555555555555555555555" } },
     { field: "output token", changed: { outToken: "0x6666666666666666666666666666666666666666" } },
     { field: "input amount", changed: { inAmount: "11" } },

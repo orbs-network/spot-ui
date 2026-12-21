@@ -5,9 +5,14 @@ The provider supports only TWAP, Limit, Stop-Loss, and Take-Profit forms. Its
 
 If no DEX state, wallet, token list, balance service, or quote resource exists, implement the missing host services through [Starting without a DEX](08-starting-without-dex.md) first. The host state below can belong to a new trading form inside an otherwise non-DEX app.
 
-For a setup-specific deployment, pass `setup={setupId}` to `AdvancedOrdersProvider`. In the Next.js demo, `setupId` comes from `process.env.NEXT_PUBLIC_SPOT_SETUP?.trim() || undefined`. An omitted setup uses the supplied partner. A configured setup selects `launch` for the provider and its client. Use that partner for any host-managed quote.
+For a platform-specific deployment, pass `platform={platformId}` to `AdvancedOrdersProvider`. In the Next.js demo, `platformId` comes from `process.env.NEXT_PUBLIC_SPOT_PLATFORM?.trim() || undefined`. An omitted platform uses the supplied partner. A configured platform selects `launch` for the provider and its client. Use that partner for any host-managed quote.
 
-For setup `my-shop`, the provider’s client submits to `POST /orders/new?setup=my-shop`. The SDK encodes the query value, preserves the signed payload, and includes the raw `setup` ID in enabled SDK analytics. `useOrders()` uses the same client and filters history by `setupId`.
+At initialization, the client loads `protocolFeeBps` and `protocolFeePercent` from the Spot
+configuration for the chain and effective partner. It also exposes `platformFeeBps` and
+`platformFeePercent` (zero without a matching platform). For example, 30.1 bps equals
+0.301%. Use the quote's fee amounts for the specific swap.
+
+For platform `my-shop`, the provider’s client submits to `POST /orders/new?platform=my-shop`. The SDK encodes the query value, preserves the signed payload, and includes the raw `platform` ID in enabled SDK analytics. `useOrders()` uses the same client and filters history by `platformId`.
 
 ## Own DEX Swap State Outside Spot
 

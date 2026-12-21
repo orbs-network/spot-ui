@@ -18,6 +18,10 @@ export interface SwapReviewContext {
   typedAmountUi?: string;
 }
 
+/** Quote rates have one decimal place in bps. Convert through tenths to avoid floating-point display noise. */
+export const reviewPlatformFeePercent = (quoteBps: number | undefined, clientPercent: number): number =>
+  quoteBps === undefined ? clientPercent : Math.round(quoteBps * 10) / 1000;
+
 /** Confirmed quote retained as the minimum-output floor during execution. */
 export interface SwapReview extends SwapReviewContext {
   quote: SwapQuote;

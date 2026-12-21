@@ -28,7 +28,7 @@ const getOrdersResourceKey = (
   account && client
     ? JSON.stringify([
         account, client.exchangeAddress, client.partner, client.chainId,
-        supportLegacyOrders, client.apiUrl, client.setup,
+        supportLegacyOrders, client.apiUrl, client.platform,
       ])
     : undefined;
 

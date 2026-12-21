@@ -12,6 +12,7 @@ import { getSwapSlippage, type SwapSlippage } from "../src/lib/swap-slippage";
 import { getTokenUsd, type GetTokenUsdParams } from "../src/lib/token-usd";
 import { OrderStatus, OrderType, Partners, type Address, type Hex, type RePermitData, type RePermitOrder } from "../src/lib/types";
 
+vi.mock("../src/lib/spot-config", () => ({ fetchProtocolFeeBps: async () => 25 }));
 vi.mock("../src/lib/fetch-repermit-data", () => ({ fetchRePermitData: vi.fn() }));
 vi.mock("../src/lib/submit-order", () => ({ submitOrder: vi.fn() }));
 vi.mock("../src/lib/orders/v2-orders", async importOriginal => ({
@@ -48,9 +49,10 @@ const configuration = (partner = Partners.Quick, chainId = 137): RePermitData =>
   },
 });
 
-const quote = (partner: string = Partners.Quick): SwapQuote => ({
+const quote = (partner: string = Partners.Quick, platform?: string): SwapQuote => ({
+  partner, amountIn: "10",
   request: {
-    chainId: 137, partner, inToken: inputTokenAddress,
+    chainId: 137, partner, platform, inToken: inputTokenAddress,
     outToken: outputTokenAddress, inAmount: "10", user: account, slippage: 0.5,
   },
   receivedAt: Date.now(), amountOut: "20", netAmountOut: "20", minimumAmountOut: "18", feeAmount: "0",
@@ -72,10 +74,10 @@ const form = () => calculateOrder({
 });
 
 const orderParams = () => ({ form: form(), account, inputTokenAddress, outputTokenAddress });
-const client = (setup?: string) => createClient(Partners.Quick, 137, { apiUrl, disableAnalytics: true, setup });
+const client = (platform?: string) => createClient(Partners.Quick, 137, { apiUrl, disableAnalytics: true, platform });
 const prepare = (spot: SpotClient, kind: "order" | "swap") => kind === "order"
   ? spot.prepareOrder(orderParams())
-  : spot.prepareSwap({ quote: quote(spot.partner), account });
+  : spot.prepareSwap({ quote: quote(spot.partner, spot.platform), account });
 
 const acceptedOrder = (order: RePermitOrder) => buildV2Order({
   hash: `0xaccepted-${order.nonce}`, order, signature, timestamp: new Date().toISOString(),
@@ -160,6 +162,7 @@ describe("client manual signing", () => {
     });
     expect(quoted.request).toMatchObject({ inAmount: "13", dexMinAmountOut: "-1" });
     expect(quoted.request).not.toHaveProperty("outAmount");
+    expect(quoted.amountIn).toBe("13");
     expect(quoted.requestedOutAmount).toBe("20");
     expect(Object.isFrozen(quoted.request)).toBe(true);
     expect(prepared.approvalRequest.amount).toBe("13");
@@ -207,6 +210,8 @@ describe("client manual signing", () => {
   it.each([
     { amountIn: undefined }, { amountIn: "0" }, { amountIn: "-1" }, { amountIn: "1.5" },
     { amountIn: (BigInt(MAX_UINT_256) + BigInt(1)).toString() },
+    { protocolFeeBps: "25" }, { platformFeeTenthsBps: -1 }, { platformFeeAddress: "invalid" },
+    { protocolFeeAmount: "1.5" }, { platformFeeAmount: 42 }, { source: false },
     { requestedAmountOut: "21" }, { quoteMode: "exactIn" },
     { minimumAmountOut: "19" }, { netAmountOut: "19", minimumAmountOut: "20" },
     { amountOut: "0" }, { feeAmount: (BigInt(MAX_UINT_256) + BigInt(1)).toString() },

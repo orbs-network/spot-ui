@@ -197,6 +197,7 @@ const approvalIntegration = async ({ decimals, caps, extraRaw = 0n, staleLatest 
   };
   mocks.fetch.mockImplementation(async (url, options) => {
     const parsed = new URL(String(url), "https://web.example");
+    if (parsed.pathname.endsWith("/config.json")) return json({ "*": { feeBps: 25 } });
     if (parsed.pathname.endsWith("/config")) return json(configuration);
     if (parsed.pathname === "/api/transaction-receipt") {
       const hash = parsed.searchParams.get("hash");

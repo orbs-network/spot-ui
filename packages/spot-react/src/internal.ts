@@ -6,3 +6,4 @@ export type { OrderExecution, SwapExecution, ExecutionRunOptions, TransactionSte
 export { OrderSettlementError } from "./host-execution/order-settlement-error";
 export { WalletInteractionError, isTxRejected, type WalletInteractionErrorCode } from "./wallet-interaction-error";
 export type { AllowanceRequest } from "./types";
+export { fetchSpotConfig } from "@orbs-network/spot-ui/internal";

@@ -34,8 +34,9 @@ export async function quoteSpotRoute(params: {
 /** DEX policy immediately before signing. A lower minimum returns the swap to review. */
 export async function selectQuoteForSigning(client: SpotClient, reviewed: SwapQuote, signal?: AbortSignal): Promise<SwapQuote> {
   signal?.throwIfAborted();
-  if (reviewed.request.chainId !== client.chainId || reviewed.request.partner !== client.partner) {
-    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Review the quote for the active chain and partner.");
+  if (reviewed.request.chainId !== client.chainId || reviewed.request.partner !== client.partner ||
+      reviewed.request.platform !== client.platform) {
+    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Review the quote for the active chain, partner, and platform.");
   }
   if (isQuoteFresh(reviewed)) return reviewed;
   const fresh = await client.getQuote({ ...reviewed.request, signal });

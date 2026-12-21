@@ -9,9 +9,14 @@ wrapped-native metadata, wallet state, and UI belong to the host. Failed client
 initialization remains retryable. Do not mirror protocol configuration into a
 second host store or create another client for each history poll.
 
-For a setup-specific deployment, pass the raw ID as `createClient(partner, chainId, { setup })`. Supplying it selects the `launch` partner for configuration, quotes, and orders. Include setup in host client and history cache keys. Use `client.partner` when comparing quote scope. Omitting setup uses the supplied partner.
+For a platform-specific deployment, pass the raw ID as `createClient(partner, chainId, { platform })`. Supplying it selects the `launch` partner for configuration, quotes, and orders. Include platform in host client and history cache keys. Use `client.partner` when comparing quote scope. Omitting platform uses the supplied partner.
 
-For example, setup `my-shop` sends `POST /orders/new?setup=my-shop` and adds the raw `setup` field to enabled SDK analytics. The SDK handles URL encoding. Pass the prepared order and original signature directly to `submitOrder`. See [History and cancellation](04-history-and-cancellation.md) for setup filtering.
+At initialization, the client loads `protocolFeeBps` and `protocolFeePercent` from the Spot
+configuration for the chain and effective partner. It also exposes `platformFeeBps` and
+`platformFeePercent` (zero without a matching platform). For example, 30.1 bps equals
+0.301%. Use the quote's fee amounts for the specific swap.
+
+For example, platform `my-shop` sends `POST /orders/new?platform=my-shop` and adds the raw `platform` field to enabled SDK analytics. The SDK handles URL encoding. Pass the prepared order and original signature directly to `submitOrder`. See [History and cancellation](04-history-and-cancellation.md) for platform filtering.
 
 Read a token's USD unit price with standalone
 `getTokenUsd({ tokenAddress, chainId, signal })`. It needs no client or

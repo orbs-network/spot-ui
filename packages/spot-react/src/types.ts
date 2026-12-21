@@ -154,8 +154,8 @@ export interface AdvancedOrdersProviderProps {
   partner: string;
   /** Trusted order-service base URL. Omit to use the SDK production endpoint. */
   apiUrl?: string;
-  /** Optional setup ID for quotes and submissions through the launch partner. */
-  setup?: string;
+  /** Optional platform ID for quotes and submissions through the launch partner. */
+  platform?: string;
   /** Disable analytics for clients created by this provider. Defaults to false. */
   disableAnalytics?: boolean;
   inputToken?: Token;

@@ -16,7 +16,7 @@ import { Button } from "../ui/button";
 const partnerLabel = (name: string) => name === "quick" ? "QuickSwap" : name.charAt(0).toUpperCase() + name.slice(1);
 
 export function PartnerSelector() {
-  const { parsedPartner, setPartner, setup } = useSwapParams();
+  const { parsedPartner, setPartner, platform } = useSwapParams();
   const { data, isPending, isError, isFetching, refetch } = useSpotPartners();
   const isSpotTab = useIsSpotTab();
   const [open, setOpen] = useState(false);
@@ -34,7 +34,7 @@ export function PartnerSelector() {
               role="combobox"
               aria-label="Partner"
               aria-expanded={open}
-              disabled={Boolean(setup) || isPending || !data}
+              disabled={Boolean(platform) || isPending || !data}
               className="justify-between gap-2"
             >
               {isPending ? "Loading partners…" : partnerLabel(parsedPartner)}

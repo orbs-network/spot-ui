@@ -5,7 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { maxUint256 } from "viem";
 import { OrderStatus, OrderVariant, Partners, SpotError } from "@orbs-network/spot-react";
 import { useDirectSwapExecution } from "../lib/hooks/use-direct-swap-execution";
-import { idleSwapExecution, useDirectSwapStore } from "../lib/swap-execution-store";
+import { idleSwapExecution, reviewPlatformFeePercent, useDirectSwapStore } from "../lib/swap-execution-store";
+
+it("prefers the reviewed platform rate, including zero, and falls back only when omitted", () => {
+  expect(reviewPlatformFeePercent(30.1, 0.9)).toBe(0.301);
+  expect(reviewPlatformFeePercent(0, 0.9)).toBe(0);
+  expect(reviewPlatformFeePercent(undefined, 0.9)).toBe(0.9);
+});
 
 const mocks = vi.hoisted(() => ({
   connection: {},

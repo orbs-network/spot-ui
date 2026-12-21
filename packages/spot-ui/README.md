@@ -277,6 +277,23 @@ reversing the token pair or searching client-side. The SDK normalizes the server
 `quote.requestedOutAmount` retains the typed target, and the SDK requires the
 server minimum to cover that target. Review and spend the resolved input.
 
+Pass `{ platform: "my-shop" }` to `createClient` to use the `launch` partner and
+include the platform on quotes and submissions. The quote exposes `amountIn`,
+the service's `partner` name, and, when reported, `platform` and `source`.
+The total `feeAmount` includes `protocolFeeAmount` and `platformFeeAmount`.
+Rates use `protocolFeeBps` and `platformFeeBps` (30.1 bps means 0.301%).
+The recipient fields are `protocolFeeAddress` and `platformFeeAddress`.
+
+At initialization, the client loads `protocolFeeBps` and `protocolFeePercent` from the Spot
+configuration for the chain and effective partner. It also exposes `platformFeeBps` and
+`platformFeePercent` (zero without a matching platform). For example, 30.1 bps equals
+0.301%. Use the quote's fee amounts for the specific swap. For the platform percentage,
+prefer `quote.platformFeeBps / 100` when present, including zero. Fall back to
+`client.platformFeePercent` when the quote omits the rate.
+
+Keep `quote.request.platform` with the reviewed quote. Preparing or refreshing a swap
+requires the same chain, partner, and platform, even when both clients use `launch`.
+
 Token amounts are integer base-unit strings. Direct quote slippage is a percentage
 from 0 through 50, inclusive: `0.5` means 0.5%, sent as 50 basis points.
 `quote.minimumAmountOut` is authoritative;
@@ -444,7 +461,7 @@ v1/v2 contract differences; the host supplies explorer metadata.
 Use `client.getOrders({ account })` for one wallet's history. Omit the account
 filter with `client.getOrders()` or `client.getOrders({})` to fetch orders across
 accounts for the client's configured chain and partner. A client created with
-`{ setup: "my-shop" }` also sends `setupId=my-shop` on order-sink history requests. Its optional
+`{ platform: "my-shop" }` also sends `platformId=my-shop` on order-sink history requests. Its optional
 options use `ClientGetOrdersParams`. The host tracks swap settlement through
 `client.getOrder()` reads. Configured history returns
 an `AccountOrdersResult`; destructure its orders for the list:
@@ -477,7 +494,7 @@ cached separately from current-order polling. Configured-history `page` and
 `limit` apply to legacy history; the configured v2 lookup does not forward them.
 
 For standalone order-sink searches, use `getOrders({ chainId, swapper, exchange,
-setupId, page, limit, signal, getv1orders })`. This root export returns `Order[]`, unlike
+platformId, page, limit, signal, getv1orders })`. This root export returns `Order[]`, unlike
 the configured client's `{ orders, legacyLoaded }` result. Omitted filters include all values.
 `exchange` accepts a partner ID string. Its `page` is zero-based, `limit` is a
 positive integer, and pagination is forwarded to each selected service. Merged

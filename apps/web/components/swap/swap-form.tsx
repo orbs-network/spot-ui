@@ -43,7 +43,7 @@ export const SwapForm = () => {
   const quote = trade?.originalQuote;
   const isOutputAmount = amountField === Field.OUTPUT;
   const supported = !partners || partners.some(item => item.name === partner && item.chainId === chainId);
-  const contextKey = JSON.stringify([chainId, partner, client?.apiUrl, account?.toLowerCase(), inputCurrency?.address.toLowerCase(),
+  const contextKey = JSON.stringify([chainId, partner, client?.apiUrl, client?.platform, account?.toLowerCase(), inputCurrency?.address.toLowerCase(),
     outputCurrency?.address.toLowerCase(), inputCurrency?.decimals, outputCurrency?.decimals,
     amountField, typedAmount, parsedTypedAmount, slippage, isCustomSlippage]);
   const execution = useDirectSwapExecution({ contextKey, walletInteractions, refreshBalances });
@@ -72,6 +72,7 @@ export const SwapForm = () => {
   const inputAddress = isNativeAddress(inputCurrency?.address)
     ? getWrappedNativeCurrency(chainId)?.address : inputCurrency?.address;
   const quoteMatches = Boolean(quote && quote.request.chainId === chainId && quote.request.partner === partner &&
+    quote.request.platform === client?.platform &&
     quote.request.inToken.toLowerCase() === inputAddress?.toLowerCase() &&
     quote.request.outToken.toLowerCase() === outputCurrency?.address.toLowerCase() &&
     quote.request.inAmount === parsedInputAmount &&

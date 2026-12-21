@@ -19,6 +19,15 @@ const positiveAmount = (value: unknown, field: string): bigint => {
 };
 
 interface QuoteResponsePayload {
+  partner?: unknown;
+  platform?: unknown;
+  source?: unknown;
+  protocolFeeBps?: unknown;
+  protocolFeeAddress?: unknown;
+  protocolFeeAmount?: unknown;
+  platformFeeTenthsBps?: unknown;
+  platformFeeAddress?: unknown;
+  platformFeeAmount?: unknown;
   amountIn?: unknown;
   quoteMode?: unknown;
   requestedAmountOut?: unknown;
@@ -100,15 +109,15 @@ const quoteResponseError = (response: Response, data?: QuoteResponsePayload): Qu
   );
 };
 
-const optionalDecimal = (value: unknown, field: string, status: number): string | undefined => {
-  if (value === undefined || isDecimal(value)) return value;
-  throw new QuoteError(`Invalid quote ${field}`, "invalid-response", status);
-};
+const isText = (value: unknown): value is string => typeof value === "string";
+const isAddress = (value: unknown): value is string => isText(value) && ADDRESS_PATTERN.test(value);
+const isRate = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 const parseQuoteAmounts = (
   data: QuoteResponsePayload | undefined,
   status: number,
-): Omit<SwapQuote, "request" | "receivedAt"> => {
+  partner: string,
+): Omit<SwapQuote, "request" | "receivedAt" | "amountIn"> => {
   if (
     !data || !isAmount(data.amountOut) || !isAmount(data.netAmountOut) ||
     !isAmount(data.minimumAmountOut) || !isAmount(data.feeAmount) ||
@@ -119,23 +128,31 @@ const parseQuoteAmounts = (
     throw new QuoteError("No executable swap quote available", "invalid-response", status);
   }
 
-  // USD metadata is optional; malformed values still invalidate an otherwise executable quote.
-  const inputAmountUsd = optionalDecimal(
-    data.inputAmountUsd === undefined ? data.usdValue : data.inputAmountUsd,
-    "inputAmountUsd",
-    status,
-  );
-  const minimumAmountOutUsd = optionalDecimal(data.minimumAmountOutUsd, "minimumAmountOutUsd", status);
-  const netAmountOutUsd = optionalDecimal(data.netAmountOutUsd, "netAmountOutUsd", status);
-  const priceImpactPercentage = optionalDecimal(data.priceImpactPercentage, "priceImpactPercentage", status);
+  const optional = <T>(field: keyof QuoteResponsePayload, valid: (value: unknown) => value is T): T | undefined => {
+    const value = data[field];
+    if (value === undefined || valid(value)) return value;
+    throw new QuoteError(`Invalid quote ${field}`, "invalid-response", status);
+  };
+  // The service returns null when an output price is unavailable.
+  const decimal = (field: keyof QuoteResponsePayload) => data[field] === null ? undefined : optional(field, isDecimal);
+  const platformFeeTenthsBps = optional("platformFeeTenthsBps", isRate);
   return {
-    inputAmountUsd,
+    partner: optional("partner", isText) ?? partner,
+    platform: optional("platform", isText),
+    source: optional("source", isText),
+    protocolFeeBps: optional("protocolFeeBps", isRate),
+    protocolFeeAddress: optional("protocolFeeAddress", isAddress),
+    protocolFeeAmount: optional("protocolFeeAmount", isAmount),
+    platformFeeBps: platformFeeTenthsBps === undefined ? undefined : platformFeeTenthsBps / 10,
+    platformFeeAddress: optional("platformFeeAddress", isAddress),
+    platformFeeAmount: optional("platformFeeAmount", isAmount),
+    inputAmountUsd: decimal(data.inputAmountUsd === undefined ? "usdValue" : "inputAmountUsd"),
     amountOut: data.amountOut,
     netAmountOut: data.netAmountOut,
-    netAmountOutUsd,
+    netAmountOutUsd: decimal("netAmountOutUsd"),
     minimumAmountOut: data.minimumAmountOut,
-    minimumAmountOutUsd,
-    priceImpactPercentage,
+    minimumAmountOutUsd: decimal("minimumAmountOutUsd"),
+    priceImpactPercentage: decimal("priceImpactPercentage"),
     feeAmount: data.feeAmount,
   };
 };
@@ -164,13 +181,13 @@ const resolvedInputAmount = (data: QuoteResponsePayload, params: SwapQuoteParams
 
 export const fetchSwapQuote = async (params: SwapQuoteParams): Promise<SwapQuote> => {
   const {
-    chainId, partner, inToken, inAmount, outAmount, outToken, user, slippage,
+    chainId, partner, platform, inToken, inAmount, outAmount, outToken, user, slippage,
     dexMinAmountOut = "-1", signal, apiUrl,
   } = params;
   signal?.throwIfAborted();
   const slippageBps = validateQuoteRequest(params);
   const query = new URLSearchParams({ chainId: String(chainId), partner });
-  if (params.setup !== undefined) query.set("setup", params.setup);
+  if (platform !== undefined) query.set("platform", platform);
   const endpoint = getQuoteEndpoint(apiUrl);
   let response: Response;
   try {
@@ -196,7 +213,10 @@ export const fetchSwapQuote = async (params: SwapQuoteParams): Promise<SwapQuote
   if (!response.ok || response.status === 204) {
     throw quoteResponseError(response, data);
   }
-  const amounts = parseQuoteAmounts(data, response.status);
+  const amounts = parseQuoteAmounts(data, response.status, partner);
+  if (amounts.platform !== undefined && amounts.platform !== platform) {
+    throw new QuoteError("Quote platform does not match the request", "invalid-response", response.status);
+  }
   const resolvedInput = resolvedInputAmount(data!, params, response.status);
   if (outAmount !== undefined && BigInt(amounts.minimumAmountOut) < BigInt(outAmount)) {
     throw new QuoteError("Quote minimum is below the requested output", "invalid-response", response.status);
@@ -205,9 +225,10 @@ export const fetchSwapQuote = async (params: SwapQuoteParams): Promise<SwapQuote
     throw new QuoteError("Quote minimum is below dexMinAmountOut", "no-quote", response.status);
   }
   return Object.freeze({
-    request: Object.freeze({ chainId, partner, inToken, inAmount: resolvedInput, outToken, user, slippage, dexMinAmountOut }),
+    request: Object.freeze({ chainId, partner, platform, inToken, inAmount: resolvedInput, outToken, user, slippage, dexMinAmountOut }),
     ...(outAmount !== undefined ? { requestedOutAmount: outAmount } : {}),
     receivedAt: Date.now(),
+    amountIn: resolvedInput,
     ...amounts,
   });
 };

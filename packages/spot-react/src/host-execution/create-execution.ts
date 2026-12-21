@@ -86,7 +86,7 @@ async function selectQuoteForSigning(
   const request = reviewed.request;
   const refreshed = await client.getQuote({ ...request, signal });
   signal?.throwIfAborted();
-  const { quote } = captureValidatedSwap(refreshed, account, client.chainId, client.partner);
+  const { quote } = captureValidatedSwap(refreshed, account, client.chainId, client.partner, client.platform);
   const next = quote.request;
   if (next.inToken.toLowerCase() !== request.inToken.toLowerCase() ||
     next.outToken.toLowerCase() !== request.outToken.toLowerCase() ||
@@ -117,7 +117,7 @@ export const createHostSwapExecution = (
     inputAmountRaw: params.quote?.request?.inAmount,
   }, client);
   let reviewed: ReturnType<typeof captureValidatedSwap>;
-  try { reviewed = captureValidatedSwap(params.quote, params.account, client.chainId, client.partner); }
+  try { reviewed = captureValidatedSwap(params.quote, params.account, client.chainId, client.partner, client.platform); }
   catch (error) { return invalidReview(reporter, error); }
   const { account, walletInteractions, signal } = params;
   return createOrderExecutionSession<PreparedSwap>({

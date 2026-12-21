@@ -10,6 +10,7 @@ import {
 import { REPERMIT_ABI, TWAP_ABI } from "./abi";
 import { buildRePermitOrderData } from "./build-repermit-order-data";
 import { MAX_UINT_256 } from "./evm-constants";
+import { fetchProtocolFeeBps } from "./spot-config";
 import { fetchRePermitData } from "./fetch-repermit-data";
 import type {
   CalculatedOrderForm,
@@ -125,7 +126,7 @@ export interface CancelOrderRequest {
 /** Order-history filters; chain and partner come from the client. */
 export type ClientGetOrdersParams = Omit<
   GetClientOrdersParams,
-  "chainId" | "partner" | "apiUrl" | "setupId"
+  "chainId" | "partner" | "apiUrl" | "platformId"
 >;
 
 export interface ClientGetOrderParams {
@@ -143,7 +144,7 @@ export interface CreateClientOptions {
   /** Base URL for order submission, status, and history. Configuration and quotes always use production v2. */
   apiUrl?: string;
   /** Selects the "launch" partner and includes this ID in quote and submission URLs. */
-  setup?: string;
+  platform?: string;
 }
 
 /** Options for submitting an order that the host has already signed. */
@@ -156,7 +157,7 @@ export interface SubmitOrderOptions {
 export type SubmitSwapOptions = SubmitOrderOptions;
 
 /** Quote inputs; the selected chain and partner are supplied by the client. */
-type ClientQuoteParams<Params> = Params extends unknown ? Omit<Params, "chainId" | "partner" | "apiUrl" | "setup"> : never;
+type ClientQuoteParams<Params> = Params extends unknown ? Omit<Params, "chainId" | "partner" | "apiUrl" | "platform"> : never;
 export type ClientGetQuoteParams = ClientQuoteParams<SwapQuoteParams>;
 
 /** Reviewed swap inputs for preparation without a wallet adapter. */
@@ -177,9 +178,15 @@ export interface SpotClient {
   readonly chainId: number;
   /** Captured order-service base URL used for submission, status, history, and recovery. */
   readonly apiUrl: string;
-  readonly setup?: string;
-  /** Setup fee loaded at initialization, in percent (0.1 means 0.1%). Zero if omitted or not found. */
-  readonly additionalFeePercent: number;
+  readonly platform?: string;
+  /** Protocol rate for this chain and effective partner at initialization. */
+  readonly protocolFeeBps: number;
+  /** 25 basis points equals 0.25%. */
+  readonly protocolFeePercent: number;
+  /** Platform rate in basis points, including fractional bps. Zero without a matching platform. */
+  readonly platformFeeBps: number;
+  /** 30.1 basis points equals 0.301%. */
+  readonly platformFeePercent: number;
   /** Validated protocol template and EIP-712 domain loaded during initialization. */
   readonly rePermitData: RePermitData;
   /** RePermit contract address to use for ERC-20 allowance reads and approval transactions on this chain. */
@@ -357,21 +364,21 @@ const createOrderRequests = (
   },
 });
 
-const fetchAdditionalFeePercent = async (setup: string): Promise<number> => {
-  const response = await fetch(`https://agents-sink.orbs.network/setups/${encodeURIComponent(setup)}`);
+const fetchPlatformFeeTenthsBps = async (platform: string): Promise<number> => {
+  const response = await fetch(`https://agents-sink.orbs.network/platforms/${encodeURIComponent(platform)}`);
   if (response.status === 404) return 0;
   if (!response.ok) {
-    throw new SpotError("CONFIGURATION_FAILED", `Failed to fetch setup fee (HTTP ${response.status})`, { status: response.status });
+    throw new SpotError("CONFIGURATION_FAILED", `Failed to fetch platform fee (HTTP ${response.status})`, { status: response.status });
   }
   const fee = (await response.json())?.trading_fee_tenths_bps;
-  if (!Number.isSafeInteger(fee) || fee < 0) throw new SpotError("CONFIGURATION_FAILED", "Invalid setup fee");
-  return fee / 1000;
+  if (!Number.isSafeInteger(fee) || fee < 0) throw new SpotError("CONFIGURATION_FAILED", "Invalid platform fee");
+  return fee;
 };
 
 /**
  * Creates a client for swap quotes, signing payloads, submission, and order management.
  * Loads and validates protocol configuration for one partner and EVM chain.
- * Reuse the client for the same partner, chain, and setup. Setup fees load alongside configuration.
+ * Reuse the client for the same partner, chain, and platform. Protocol and platform fees load alongside configuration.
  * The host owns client caching and wallet connections. Analytics initializes after
  * configuration validation unless disabled through `options`.
  *
@@ -390,13 +397,14 @@ export const createClient = async (
   chainId: number,
   options: CreateClientOptions = {},
 ): Promise<SpotClient> => {
-  const { setup } = options;
-  const partner = setup === undefined ? requestedPartner : "launch";
-  const analytics = createClientAnalytics(getClientCreationAnalytics(options), options.disableAnalytics, setup);
+  const { platform } = options;
+  const partner = platform === undefined ? requestedPartner : "launch";
+  const analytics = createClientAnalytics(getClientCreationAnalytics(options), options.disableAnalytics, platform);
   const configurationAnalytics = createAnalyticsOperation(analytics, { partner, chainId });
   let apiUrl: string;
   let rePermitData: RePermitData;
-  let additionalFeePercent: number;
+  let protocolFeeBps: number;
+  let platformFeeTenthsBps: number;
   try {
     if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new SpotError("INVALID_ARGUMENT", "chainId must be a positive safe integer");
@@ -404,9 +412,10 @@ export const createClient = async (
 
     // Configuration requests/templates are shared; callers receive isolated copies.
     apiUrl = getApiEndpoint(options.apiUrl);
-    [rePermitData, additionalFeePercent] = await Promise.all([
+    [rePermitData, platformFeeTenthsBps, protocolFeeBps] = await Promise.all([
       fetchRePermitData(partner, chainId),
-      setup === undefined ? 0 : fetchAdditionalFeePercent(setup),
+      platform === undefined ? 0 : fetchPlatformFeeTenthsBps(platform),
+      fetchProtocolFeeBps(chainId, partner),
     ]);
   } catch (error) {
     observe(() => configurationAnalytics.onConfigurationError(error));
@@ -419,7 +428,7 @@ export const createClient = async (
   /** Get swap output estimates and the protected minimum using this client's chain and partner. */
   const getQuote = (params: ClientGetQuoteParams): Promise<SwapQuote> =>
     fetchQuote(
-      { ...params, chainId, partner, setup },
+      { ...params, chainId, partner, platform },
       createAnalyticsOperation(analytics, getQuoteAnalyticsContext({ ...params, chainId, partner })),
     );
 
@@ -538,7 +547,7 @@ export const createClient = async (
     });
     try {
       signal?.throwIfAborted();
-      const input = captureValidatedSwap(quote, account, chainId, partner);
+      const input = captureValidatedSwap(quote, account, chainId, partner, platform);
       return buildPreparedSwap(input, reporter);
     } catch (error) {
       observe(() => reporter.onQuoteValidationError(error));
@@ -586,7 +595,7 @@ export const createClient = async (
     const reporter = resolveAnalyticsReporter(analytics, getOrderAnalytics(order));
     observe(() => reporter.onOrderPrepared(order));
     bindOrderAnalytics(order, reporter);
-    const accepted = await submitOrderRequest(order, signature, reporter, options, apiUrl, setup);
+    const accepted = await submitOrderRequest(order, signature, reporter, options, apiUrl, platform);
     return accepted;
   };
 
@@ -621,7 +630,7 @@ export const createClient = async (
       chainId,
       partner,
       apiUrl,
-      setupId: setup,
+      platformId: platform,
     }).then(result => {
       result.orders.forEach(bindTrackingAnalytics);
       return result;
@@ -651,11 +660,14 @@ export const createClient = async (
     partner,
     chainId,
     apiUrl,
-    setup,
+    platform,
     rePermitData,
     spenderAddress,
     exchangeAddress,
-    additionalFeePercent,
+    protocolFeeBps,
+    protocolFeePercent: protocolFeeBps / 100,
+    platformFeeBps: platformFeeTenthsBps / 10,
+    platformFeePercent: platformFeeTenthsBps / 1000,
     getQuote,
     prepareOrder,
     prepareSwap,

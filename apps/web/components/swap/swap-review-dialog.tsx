@@ -6,6 +6,7 @@ import { formatUnits } from "viem";
 import type { SwapQuote } from "@orbs-network/spot-react";
 import type { SwapReviewContext, useDirectSwapExecution } from "@/lib/hooks/use-direct-swap-execution";
 import { formatDecimals, getExplorerAddressUrl, getExplorerUrl, getWrappedNativeCurrency, makeEllipsisAddress } from "@/lib/utils";
+import { reviewPlatformFeePercent } from "@/lib/swap-execution-store";
 import { useTranslations } from "@/lib/use-translations";
 import { ReviewActions, ReviewFooter } from "../review-footer";
 import { Button } from "../ui/button";
@@ -79,7 +80,7 @@ export const SwapReviewDialog = ({ open, onOpenChange, review, execution, canCon
         <OrderDetails.DetailRow title="Slippage">
           {quote ? `${quote.request.slippage}%` : "—"}
         </OrderDetails.DetailRow>
-        <OrderDetails.AdditionalFee percent={shown.client.additionalFeePercent} />
+        <OrderDetails.AdditionalFee percent={reviewPlatformFeePercent(quote?.platformFeeBps, shown.client.platformFeePercent)} />
         <OrderDetails.DetailRow title={t("recipient")}>
           <a href={getExplorerAddressUrl(shown.client.chainId, shown.account)} target="_blank" rel="noopener noreferrer">{makeEllipsisAddress(shown.account)}</a>
         </OrderDetails.DetailRow>

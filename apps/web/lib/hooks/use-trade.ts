@@ -52,7 +52,7 @@ export const useTrade = (
     error: clientError, refetch: refetchClient,
   } = useSpotClient();
   const { slippage, isCustomSlippage } = useSettings();
-  const { apiUrl, setup } = useSwapParams();
+  const { apiUrl, platform } = useSwapParams();
   const { pauseQuote } = useSwapStore();
   const { address: account } = useConnection();
   const inToken = inputCurrency?.address ?? "";
@@ -67,7 +67,7 @@ export const useTrade = (
     ? getWrappedNativeCurrency(chainId)?.address ?? "" : slippageToken;
   const typedDecimals = isOutputAmount ? outputCurrency?.decimals : inputCurrency?.decimals;
   const quoteScopeKey = [...SWAP_QUOTE_QUERY_KEY, {
-    chainId, partner, apiUrl, setup,
+    chainId, partner, apiUrl, platform,
     inToken: quoteInToken.toLowerCase(), outToken: outToken.toLowerCase(),
     inDecimals: inputCurrency?.decimals, outDecimals: outputCurrency?.decimals,
     user: user.toLowerCase(), slippage, isCustomSlippage,

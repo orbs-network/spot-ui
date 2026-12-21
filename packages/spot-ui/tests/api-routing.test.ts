@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createClient, getOrders, Partners, type Hex, type RePermitData, type RePermitOrder } from "../src/index";
 
+vi.mock("../src/lib/spot-config", () => ({
+  fetchProtocolFeeBps: async (_chainId: number, partner: string) => partner === "launch" ? 15 : 25,
+}));
+
 const productionApi = "https://order-sink-v2.orbs.network";
 const customApi = "https://custom-orders.example/v2";
 const account = "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -35,43 +39,86 @@ describe("order-service endpoint routing", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
-  it("returns zero without requesting a fee when there is no setup", async () => {
+  it("preserves the platform quote breakdown separately from the request partner", async () => {
+    const payload = {
+      partner: "QuickSwap", platform: "denisDex", amountIn: "10000000", amountOut: "176120146236736439692",
+      protocolFeeBps: 25, protocolFeeAddress: "0xd207DC6a6dA88f27c8DB78201F974161b1d84b1f",
+      protocolFeeAmount: "440300365591841099",
+      platformFeeTenthsBps: 301, platformFeeAddress: "0xDF4b9533cFa8544f5AE505C3CfaA27807F373486",
+      platformFeeAmount: "530121640172576683", feeAmount: "970422005764417782",
+      netAmountOut: "175149724230972021910", minimumAmountOut: "174273975609817161800",
+      minimumAmountOutUsd: "9.89", netAmountOutUsd: "9.94", priceImpactPercentage: "0.5510", source: "oracle",
+    };
+    vi.stubGlobal("fetch", vi.fn()
+      .mockResolvedValueOnce(Response.json(configuration(42161)))
+      .mockResolvedValueOnce(Response.json({ trading_fee_tenths_bps: 301 }))
+      .mockResolvedValueOnce(Response.json(payload)));
+    const client = await createClient(Partners.Quick, 42161, { platform: payload.platform, disableAnalytics: true });
+    const quote = await client.getQuote({ ...quoteParams, inAmount: payload.amountIn });
+    const { platformFeeTenthsBps, ...fields } = payload;
+    expect(quote).toMatchObject({ ...fields, platformFeeBps: platformFeeTenthsBps / 10 });
+    expect(quote).not.toHaveProperty("platformFeeTenthsBps");
+    expect(quote.request).toMatchObject({ partner: "launch", platform: payload.platform, inAmount: payload.amountIn });
+  });
+
+  it("keeps launch quotes bound to their requested platform even without an echoed platform", async () => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      const url = new URL(String(input));
+      if (url.pathname.endsWith("/config")) return Response.json(configuration(56));
+      if (url.pathname.endsWith("/quote")) return Response.json(quotePayload);
+      return Response.json({ trading_fee_tenths_bps: 301 });
+    });
+    const create = (platform?: string) => createClient(Partners.Launch, 56, { platform, disableAnalytics: true });
+    const [first, second, unscoped] = await Promise.all([create("A"), create("B"), create()]);
+    const quote = await first.getQuote(quoteParams);
+    const prepared = await first.prepareSwap({ quote, account });
+    expect(quote.request.platform).toBe("A");
+    for (const other of [second, unscoped]) {
+      await expect(other.prepareSwap({ quote, account })).rejects.toMatchObject({ code: "QUOTE_CONTEXT_MISMATCH" });
+      await expect(other.prepareSwap({ quote: prepared.quote, account })).rejects.toMatchObject({ code: "QUOTE_CONTEXT_MISMATCH" });
+    }
+    const plain = await unscoped.getQuote(quoteParams);
+    await expect(first.prepareSwap({ quote: plain, account })).rejects.toMatchObject({ code: "QUOTE_CONTEXT_MISMATCH" });
+    vi.stubGlobal("fetch", async () => Response.json({ ...quotePayload, platform: "B" }));
+    await expect(first.getQuote(quoteParams)).rejects.toMatchObject({ kind: "invalid-response" });
+  });
+
+  it("loads the protocol rate without requesting a platform fee", async () => {
     const network = vi.fn().mockResolvedValueOnce(Response.json(configuration(8453)));
     vi.stubGlobal("fetch", network);
     const client = await createClient(Partners.Quick, 8453, { disableAnalytics: true });
-    expect(network).toHaveBeenCalledOnce();
-    expect(client.additionalFeePercent).toBe(0);
+    expect(client).toMatchObject({ protocolFeeBps: 25, protocolFeePercent: 0.25, platformFeeBps: 0, platformFeePercent: 0 });
     expect(network).toHaveBeenCalledOnce();
   });
 
-  it("initializes with zero additional fee when the setup is not found", async () => {
+  it("initializes with zero additional fee when the platform is not found", async () => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
-      if (String(input).endsWith("/setups/denisDex2234234")) return new Response(null, { status: 404 });
+      if (String(input).endsWith("/platforms/denisDex2234234")) return new Response(null, { status: 404 });
       return Response.json(configuration(10));
     });
-    const client = await createClient(Partners.Quick, 10, { setup: "denisDex2234234", disableAnalytics: true });
-    expect(client.additionalFeePercent).toBe(0);
-    expect(client.setup).toBe("denisDex2234234");
+    const client = await createClient(Partners.Quick, 10, { platform: "denisDex2234234", disableAnalytics: true });
+    expect(client.platformFeePercent).toBe(0);
+    expect(client.platform).toBe("denisDex2234234");
   });
 
-  it("loads the configured setup fee as a percentage and surfaces lookup errors", async () => {
+  it("loads the configured platform fee as a percentage and surfaces lookup errors", async () => {
     const network = vi.fn()
       .mockResolvedValueOnce(Response.json(configuration(8453)))
       .mockResolvedValueOnce(Response.json({ trading_fee_tenths_bps: 301 }))
       .mockResolvedValueOnce(new Response(null, { status: 403 }))
       .mockResolvedValueOnce(Response.json({}));
     vi.stubGlobal("fetch", network);
-    const create = () => createClient(Partners.Quick, 8453, { setup: "desk/a & b", disableAnalytics: true });
+    const create = () => createClient(Partners.Quick, 8453, { platform: "desk/a & b", disableAnalytics: true });
     const client = await create();
-    expect(network).toHaveBeenLastCalledWith("https://agents-sink.orbs.network/setups/desk%2Fa%20%26%20b");
-    expect(client.additionalFeePercent).toBe(0.301);
+    expect(network).toHaveBeenLastCalledWith("https://agents-sink.orbs.network/platforms/desk%2Fa%20%26%20b");
+    expect(client).toMatchObject({ protocolFeeBps: 15, protocolFeePercent: 0.15, platformFeeBps: 30.1, platformFeePercent: 0.301 });
     expect(network).toHaveBeenCalledTimes(2);
     await expect(create()).rejects.toThrow("HTTP 403");
-    await expect(create()).rejects.toThrow("Invalid setup fee");
+    await expect(create()).rejects.toThrow("Invalid platform fee");
   });
 
   it("attributes configuration and quote events to the client that emitted them", async () => {
-    const events: { eventName: string; setup?: string }[] = [];
+    const events: { eventName: string; platform?: string }[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       if (url.hostname === "agents-sink.orbs.network") {
@@ -84,17 +131,17 @@ describe("order-service endpoint routing", () => {
       return new Response(null, { status: 204 });
     });
 
-    const setups = ["desk/a & b", "denis2", undefined];
-    const clients = await Promise.all(setups.map(setup => createClient("analytics-test", 1, { setup })));
-    expect(clients.map(client => client.additionalFeePercent)).toEqual([0.301, 0.1, 0]);
+    const platforms = ["desk/a & b", "denis2", undefined];
+    const clients = await Promise.all(platforms.map(platform => createClient("analytics-test", 1, { platform })));
+    expect(clients.map(client => client.platformFeePercent)).toEqual([0.301, 0.1, 0]);
     await Promise.all(clients.map(client => client.getQuote(quoteParams)));
     await vi.advanceTimersByTimeAsync(0);
 
     for (const eventName of ["configuration.loaded", "quote.requested", "quote.succeeded"]) {
       const matching = events.filter(event => event.eventName === eventName);
-      expect(matching.map(event => event.setup)).toEqual(expect.arrayContaining(setups));
-      expect(matching).toHaveLength(setups.length);
-      expect(matching.find(event => event.setup === undefined)).not.toHaveProperty("setup");
+      expect(matching.map(event => event.platform)).toEqual(expect.arrayContaining(platforms));
+      expect(matching).toHaveLength(platforms.length);
+      expect(matching.find(event => event.platform === undefined)).not.toHaveProperty("platform");
     }
   });
 
@@ -145,7 +192,7 @@ describe("order-service endpoint routing", () => {
     });
     vi.stubGlobal("fetch", network);
 
-    const custom = await createClient(Partners.Quickswap, 137, { apiUrl: `${customApi}/`, disableAnalytics: true, setup: "desk/a & b" });
+    const custom = await createClient(Partners.Quickswap, 137, { apiUrl: `${customApi}/`, disableAnalytics: true, platform: "desk/a & b" });
     const production = await createClient(Partners.Quick, 137, { disableAnalytics: true });
     expect(custom.partner).toBe("launch");
     expect(production.partner).toBe(Partners.Quick);
@@ -160,7 +207,7 @@ describe("order-service endpoint routing", () => {
     expect(accepted.id).toBe(orderId);
     await expect(custom.getOrder({ orderId })).resolves.toMatchObject({ id: orderId });
     await expect(custom.getOrders({ account })).resolves.toMatchObject({ orders: [{ id: orderId }], legacyLoaded: false });
-    await expect(getOrders({ apiUrl: customApi, chainId: 137, exchange: Partners.Quick, swapper: account, setupId: "my-shop" }))
+    await expect(getOrders({ apiUrl: customApi, chainId: 137, exchange: Partners.Quick, swapper: account, platformId: "my-shop" }))
       .resolves.toMatchObject([{ id: orderId }]);
     await expect(production.getOrders({ account, legacyOrders: false }))
       .resolves.toEqual({ orders: [], legacyLoaded: false });
@@ -173,20 +220,20 @@ describe("order-service endpoint routing", () => {
       `${productionApi}/orders`, "https://order-sink.orbs.network/orders",
     ]);
     expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ partner: "launch", chain: "137" });
-    expect(Object.fromEntries(requests[2]!.searchParams)).toEqual({ chainId: "137", partner: "launch", setup: "desk/a & b" });
-    expect(requests[3]!.search).toBe("?setup=desk%2Fa%20%26%20b");
+    expect(Object.fromEntries(requests[2]!.searchParams)).toEqual({ chainId: "137", partner: "launch", platform: "desk/a & b" });
+    expect(requests[3]!.search).toBe("?platform=desk%2Fa%20%26%20b");
     const submission = orderCalls[3]![1]!;
     expect(submission.method).toBe("POST");
     expect(JSON.parse(String(submission.body))).toEqual({ signature, order: prepared.order, status: "pending" });
-    const withoutSetup = await createClient(Partners.Quick, 137, { apiUrl: customApi, disableAnalytics: true });
-    const regularOrder = await withoutSetup.prepareSwap({ quote: await withoutSetup.getQuote(quoteParams), account });
-    expect(new URL(String(network.mock.calls.at(-1)?.[0])).searchParams.has("setup")).toBe(false);
-    await withoutSetup.submitSwap(regularOrder.order, signature);
+    const withoutPlatform = await createClient(Partners.Quick, 137, { apiUrl: customApi, disableAnalytics: true });
+    const regularOrder = await withoutPlatform.prepareSwap({ quote: await withoutPlatform.getQuote(quoteParams), account });
+    expect(new URL(String(network.mock.calls.at(-1)?.[0])).searchParams.has("platform")).toBe(false);
+    await withoutPlatform.submitSwap(regularOrder.order, signature);
     expect(String(network.mock.calls.at(-1)?.[0])).toBe(`${customApi}/orders/new`);
     expect(Object.fromEntries(requests[4]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
-    expect(requests[5]!.searchParams.get("setupId")).toBe("desk/a & b");
-    expect(requests[6]!.searchParams.get("setupId")).toBe("my-shop");
-    expect(requests.slice(7).every(url => !url.searchParams.has("setupId"))).toBe(true);
+    expect(requests[5]!.searchParams.get("platformId")).toBe("desk/a & b");
+    expect(requests[6]!.searchParams.get("platformId")).toBe("my-shop");
+    expect(requests.slice(7).every(url => !url.searchParams.has("platformId"))).toBe(true);
     expect(requests[5]!.searchParams.get("exchange")).toBe("launch");
     expect(JSON.parse(String(orderCalls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
   });

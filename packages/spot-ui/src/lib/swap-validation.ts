@@ -5,7 +5,7 @@ import { getSlippageBps } from "./swap-amounts";
 
 /** Reviewed quote and connected signer shared by validation and wallet orchestration. */
 export interface ReviewedSwapInput {
-  /** Quote for the same client chain and partner; its request supplies the pair, input, and slippage. */
+  /** Quote for the same client chain, partner, and platform; its request supplies the pair, input, and slippage. */
   quote: SwapQuote;
   /** Connected signer and output recipient, independent of the quote's preview user. */
   userAddress: string;
@@ -14,6 +14,7 @@ export interface ReviewedSwapInput {
 interface ValidationContext {
   chainId: number;
   partner: string;
+  platform?: string;
   account: string;
 }
 
@@ -26,9 +27,11 @@ const validateSwapQuote = (
   userAddress: string,
   chainId: number,
   partner: string,
+  platform?: string,
 ): void => {
-  if (!quote.request || quote.request.chainId !== chainId || quote.request.partner !== partner) {
-    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Swap quote does not match the client chain or partner");
+  if (!quote.request || quote.request.chainId !== chainId || quote.request.partner !== partner ||
+      quote.request.platform !== platform || (quote.platform !== undefined && quote.platform !== platform)) {
+    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Swap quote does not match the client chain, partner, or platform");
   }
   for (const address of [quote.request.inToken, quote.request.outToken, userAddress]) {
     if (typeof address !== "string" || !/^0x[0-9a-f]{40}$/i.test(address)) {
@@ -64,17 +67,18 @@ export const captureValidatedSwap = (
   userAddress: string,
   chainId: number,
   partner: string,
+  platform?: string,
 ): ReviewedSwapInput => {
   const context = quote && validatedQuotes.get(quote);
-  if (context && context.chainId === chainId && context.partner === partner &&
+  if (context && context.chainId === chainId && context.partner === partner && context.platform === platform &&
     typeof userAddress === "string" && context.account === userAddress.toLowerCase()) {
     return { quote, userAddress };
   }
   if (!quote?.request) {
-    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Swap quote does not match the client chain or partner");
+    throw new SpotError("QUOTE_CONTEXT_MISMATCH", "Swap quote does not match the client chain, partner, or platform");
   }
   const reviewedQuote = snapshotSwapQuote(quote);
-  validateSwapQuote(reviewedQuote, userAddress, chainId, partner);
-  validatedQuotes.set(reviewedQuote, { chainId, partner, account: userAddress.toLowerCase() });
+  validateSwapQuote(reviewedQuote, userAddress, chainId, partner, platform);
+  validatedQuotes.set(reviewedQuote, { chainId, partner, platform, account: userAddress.toLowerCase() });
   return { quote: reviewedQuote, userAddress };
 };

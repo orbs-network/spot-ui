@@ -213,6 +213,10 @@ Memoize objects with `useMemo` and functions with `useCallback`. In particular, 
 
 ## Provider Setup
 
+Pass `platform="my-shop"` to `AdvancedOrdersProvider` for a platform integration.
+This selects the `launch` partner and scopes the client and order history to that
+platform. Use the same platform for host-managed quotes.
+
 ```tsx
 import { useMemo } from "react";
 import {

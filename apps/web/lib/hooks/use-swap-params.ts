@@ -56,11 +56,11 @@ export const useSwapParams = () => {
     });
   }, [effectiveInput, effectiveOutput, setCurrencies]);
 
-  const setup = process.env.NEXT_PUBLIC_SPOT_SETUP?.trim() || undefined;
-  const selectedPartner = setup ? Partners.Launch : parsePartner(partner);
+  const platform = process.env.NEXT_PUBLIC_SPOT_PLATFORM?.trim() || undefined;
+  const selectedPartner = platform ? Partners.Launch : parsePartner(partner);
 
   return {
-    setup,
+    platform,
     apiUrl: devApi === null || devApi === "" || devApi === "true" || devApi === "1" ? DEV_API_URL : undefined,
     minTradeSizeUsd: parsePositiveNumber(minTradeSize),
     durationMinutes: parsePositiveNumber(duration),

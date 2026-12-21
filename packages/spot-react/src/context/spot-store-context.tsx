@@ -25,8 +25,8 @@ export const SpotStoreProvider = ({
   initialState: SpotFormDefaults;
 }) => {
   const [store] = useState(() => createSpotStore(initialState));
-  const { account, chainId, partner, apiUrl, setup } = useSpotTrading();
-  const walletScope = JSON.stringify([account?.toLowerCase(), chainId, partner, apiUrl, setup]);
+  const { account, chainId, partner, apiUrl, platform } = useSpotTrading();
+  const walletScope = JSON.stringify([account?.toLowerCase(), chainId, partner, apiUrl, platform]);
 
   // Stop pending wallet steps when their wallet or order service changes. Submitted
   // orders can keep tracking without the original wallet.

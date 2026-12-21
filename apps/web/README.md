@@ -1,11 +1,11 @@
 ## Partner discovery
 
-The web app owns the partner picker and the navbar network selector. `lib/spot-config.ts` fetches
+The partner picker and SDK client share a request for
 [Spot config.json](https://raw.githubusercontent.com/orbs-network/spot/master/config.json),
 and `lib/spot-partners.ts` extracts partner/chain pairs for `useSpotPartners`.
 Successful responses are cached for five minutes and concurrent requests are
-shared; failed requests can be retried. This JSON is used only for the picker.
-SDK client configuration and analytics use the order-sink `/config` response.
+shared. Failed requests can be retried. The SDK resolves the protocol fee for the
+chain and effective partner from this file. Signing templates still come from order-sink `/config`.
 Those validated SDK templates use a separate 60-second, 32-entry LRU cache with
 shared in-flight requests and deep copies for each client; failed loads are evicted.
 

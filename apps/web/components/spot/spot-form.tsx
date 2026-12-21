@@ -155,7 +155,7 @@ export function SpotForm({ orderType }: { orderType: OrderType }) {
     !partners ||
     partners.some((item) => item.name === partner && item.chainId === chainId);
   const callbacks = useCallbacks();
-  const { minTradeSizeUsd, durationMinutes, apiUrl, setup } = useSwapParams();
+  const { minTradeSizeUsd, durationMinutes, apiUrl, platform } = useSwapParams();
   const overrides = useMemo<Overrides | undefined>(
     () =>
       durationMinutes === undefined
@@ -178,7 +178,7 @@ export function SpotForm({ orderType }: { orderType: OrderType }) {
           account={address}
           partner={partner}
           apiUrl={apiUrl}
-          setup={setup}
+          platform={platform}
           inputBalanceRaw={inputBalanceRaw}
           inputToken={inputToken}
           outputToken={outputToken}

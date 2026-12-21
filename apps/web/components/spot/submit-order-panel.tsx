@@ -218,7 +218,7 @@ const Main = () => {
                 label={t("tradeIntervalLabel")}
                 tooltip={t("tradeIntervalTooltip")}
               />
-              <OrderDetails.AdditionalFee percent={client?.additionalFeePercent} />
+              <OrderDetails.AdditionalFee percent={client?.platformFeePercent} />
               <OrderDetails.Recipient />
               {order.fees.raw && (
                 <OrderDetails.Fees

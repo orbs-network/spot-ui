@@ -23,7 +23,7 @@ Classify state before wiring it:
 | Editable source state | order type, amount, price input, trade count, interval, duration | Store once in the existing local/global app state |
 | External source state | quote, balances, USD prices, account, chain | Reuse existing data/wallet caches and freshness metadata |
 | Pure derived state | `CalculatedOrderForm`, validation, display amounts | Memoized/computed selector over exact primitive dependencies; never mirror into writable state |
-| Keyed resource | `SpotClient` | One shared promise/client per partner, chain, and optional setup, outside broad render subscriptions |
+| Keyed resource | `SpotClient` | One shared promise/client per partner, chain, and optional platform, outside broad render subscriptions |
 | Remote collection | order history | Cache by partner+chain+account+page+limit with visibility-aware, non-overlapping polling |
 | Transient workflow | submitting, execution step, cancellation by `historyKey` | Small independent state machine; update atomically |
 
