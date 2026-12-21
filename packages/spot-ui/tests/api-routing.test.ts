@@ -44,6 +44,16 @@ describe("order-service endpoint routing", () => {
     expect(network).toHaveBeenCalledOnce();
   });
 
+  it("initializes with zero additional fee when the setup is not found", async () => {
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) => {
+      if (String(input).endsWith("/setups/denisDex2234234")) return new Response(null, { status: 404 });
+      return Response.json(configuration(10));
+    });
+    const client = await createClient(Partners.Quick, 10, { setup: "denisDex2234234", disableAnalytics: true });
+    expect(client.additionalFeePercent).toBe(0);
+    expect(client.setup).toBe("denisDex2234234");
+  });
+
   it("loads the configured setup fee as a percentage and surfaces lookup errors", async () => {
     const network = vi.fn()
       .mockResolvedValueOnce(Response.json(configuration(8453)))

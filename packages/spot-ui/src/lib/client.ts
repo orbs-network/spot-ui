@@ -178,7 +178,7 @@ export interface SpotClient {
   /** Captured order-service base URL used for submission, status, history, and recovery. */
   readonly apiUrl: string;
   readonly setup?: string;
-  /** Setup fee loaded at initialization, in percent (0.1 means 0.1%). Zero without a setup. */
+  /** Setup fee loaded at initialization, in percent (0.1 means 0.1%). Zero if omitted or not found. */
   readonly additionalFeePercent: number;
   /** Validated protocol template and EIP-712 domain loaded during initialization. */
   readonly rePermitData: RePermitData;
@@ -359,6 +359,7 @@ const createOrderRequests = (
 
 const fetchAdditionalFeePercent = async (setup: string): Promise<number> => {
   const response = await fetch(`https://agents-sink.orbs.network/setups/${encodeURIComponent(setup)}`);
+  if (response.status === 404) return 0;
   if (!response.ok) {
     throw new SpotError("CONFIGURATION_FAILED", `Failed to fetch setup fee (HTTP ${response.status})`, { status: response.status });
   }
