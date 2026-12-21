@@ -35,10 +35,38 @@ describe("order-service endpoint routing", () => {
   });
   afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 
+  it("returns zero without requesting a fee when there is no setup", async () => {
+    const network = vi.fn().mockResolvedValueOnce(Response.json(configuration(8453)));
+    vi.stubGlobal("fetch", network);
+    const client = await createClient(Partners.Quick, 8453, { disableAnalytics: true });
+    expect(network).toHaveBeenCalledOnce();
+    expect(client.additionalFeePercent).toBe(0);
+    expect(network).toHaveBeenCalledOnce();
+  });
+
+  it("loads the configured setup fee as a percentage and surfaces lookup errors", async () => {
+    const network = vi.fn()
+      .mockResolvedValueOnce(Response.json(configuration(8453)))
+      .mockResolvedValueOnce(Response.json({ trading_fee_tenths_bps: 301 }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }))
+      .mockResolvedValueOnce(Response.json({}));
+    vi.stubGlobal("fetch", network);
+    const create = () => createClient(Partners.Quick, 8453, { setup: "desk/a & b", disableAnalytics: true });
+    const client = await create();
+    expect(network).toHaveBeenLastCalledWith("https://agents-sink.orbs.network/setups/desk%2Fa%20%26%20b");
+    expect(client.additionalFeePercent).toBe(0.301);
+    expect(network).toHaveBeenCalledTimes(2);
+    await expect(create()).rejects.toThrow("HTTP 403");
+    await expect(create()).rejects.toThrow("Invalid setup fee");
+  });
+
   it("attributes configuration and quote events to the client that emitted them", async () => {
     const events: { eventName: string; setup?: string }[] = [];
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
+      if (url.hostname === "agents-sink.orbs.network") {
+        return Response.json({ trading_fee_tenths_bps: url.pathname.endsWith("/denis2") ? 100 : 301 });
+      }
       if (url.pathname.endsWith("/config")) return Response.json(configuration(1));
       if (url.pathname.endsWith("/quote")) return Response.json(quotePayload);
       if (url.hostname !== "bi.orbs.network") throw new Error(`Unexpected request: ${input}`);
@@ -48,6 +76,7 @@ describe("order-service endpoint routing", () => {
 
     const setups = ["desk/a & b", "denis2", undefined];
     const clients = await Promise.all(setups.map(setup => createClient("analytics-test", 1, { setup })));
+    expect(clients.map(client => client.additionalFeePercent)).toEqual([0.301, 0.1, 0]);
     await Promise.all(clients.map(client => client.getQuote(quoteParams)));
     await vi.advanceTimersByTimeAsync(0);
 
@@ -91,6 +120,7 @@ describe("order-service endpoint routing", () => {
     const network = vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       const target = `${url.origin}${url.pathname}`;
+      if (url.hostname === "agents-sink.orbs.network") return Response.json({ trading_fee_tenths_bps: 301 });
       if (target === `${productionApi}/config`) return Response.json(configuration());
       if (target === `${productionApi}/quote`) return Response.json(quotePayload);
       if (target === `${customApi}/orders/new`) {
@@ -125,20 +155,22 @@ describe("order-service endpoint routing", () => {
     await expect(production.getOrders({ account, legacyOrders: false }))
       .resolves.toEqual({ orders: [], legacyLoaded: false });
 
-    const requests = network.mock.calls.map(([input]) => new URL(String(input)));
+    const orderCalls = network.mock.calls.filter(([input]) => new URL(String(input)).hostname !== "agents-sink.orbs.network");
+    const requests = orderCalls.map(([input]) => new URL(String(input)));
     expect(requests.map(url => `${url.origin}${url.pathname}`)).toEqual([
       `${productionApi}/config`, `${productionApi}/config`, `${productionApi}/quote`,
       `${customApi}/orders/new`, `${customApi}/orders`, `${customApi}/orders`, `${customApi}/orders`,
       `${productionApi}/orders`, "https://order-sink.orbs.network/orders",
     ]);
     expect(Object.fromEntries(requests[0]!.searchParams)).toEqual({ partner: "launch", chain: "137" });
-    expect(Object.fromEntries(requests[2]!.searchParams)).toEqual({ chainId: "137", partner: "launch" });
+    expect(Object.fromEntries(requests[2]!.searchParams)).toEqual({ chainId: "137", partner: "launch", setup: "desk/a & b" });
     expect(requests[3]!.search).toBe("?setup=desk%2Fa%20%26%20b");
-    const submission = network.mock.calls[3]![1]!;
+    const submission = orderCalls[3]![1]!;
     expect(submission.method).toBe("POST");
     expect(JSON.parse(String(submission.body))).toEqual({ signature, order: prepared.order, status: "pending" });
     const withoutSetup = await createClient(Partners.Quick, 137, { apiUrl: customApi, disableAnalytics: true });
     const regularOrder = await withoutSetup.prepareSwap({ quote: await withoutSetup.getQuote(quoteParams), account });
+    expect(new URL(String(network.mock.calls.at(-1)?.[0])).searchParams.has("setup")).toBe(false);
     await withoutSetup.submitSwap(regularOrder.order, signature);
     expect(String(network.mock.calls.at(-1)?.[0])).toBe(`${customApi}/orders/new`);
     expect(Object.fromEntries(requests[4]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
@@ -146,7 +178,7 @@ describe("order-service endpoint routing", () => {
     expect(requests[6]!.searchParams.get("setupId")).toBe("my-shop");
     expect(requests.slice(7).every(url => !url.searchParams.has("setupId"))).toBe(true);
     expect(requests[5]!.searchParams.get("exchange")).toBe("launch");
-    expect(JSON.parse(String(network.mock.calls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
+    expect(JSON.parse(String(orderCalls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
   });
 
 });

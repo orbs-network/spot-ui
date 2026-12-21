@@ -170,6 +170,7 @@ export const fetchSwapQuote = async (params: SwapQuoteParams): Promise<SwapQuote
   signal?.throwIfAborted();
   const slippageBps = validateQuoteRequest(params);
   const query = new URLSearchParams({ chainId: String(chainId), partner });
+  if (params.setup !== undefined) query.set("setup", params.setup);
   const endpoint = getQuoteEndpoint(apiUrl);
   let response: Response;
   try {

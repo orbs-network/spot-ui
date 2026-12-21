@@ -142,7 +142,7 @@ export interface CreateClientOptions {
   disableAnalytics?: boolean;
   /** Base URL for order submission, status, and history. Configuration and quotes always use production v2. */
   apiUrl?: string;
-  /** Selects the "launch" partner and includes this ID in the submission URL. */
+  /** Selects the "launch" partner and includes this ID in quote and submission URLs. */
   setup?: string;
 }
 
@@ -156,7 +156,7 @@ export interface SubmitOrderOptions {
 export type SubmitSwapOptions = SubmitOrderOptions;
 
 /** Quote inputs; the selected chain and partner are supplied by the client. */
-type ClientQuoteParams<Params> = Params extends unknown ? Omit<Params, "chainId" | "partner" | "apiUrl"> : never;
+type ClientQuoteParams<Params> = Params extends unknown ? Omit<Params, "chainId" | "partner" | "apiUrl" | "setup"> : never;
 export type ClientGetQuoteParams = ClientQuoteParams<SwapQuoteParams>;
 
 /** Reviewed swap inputs for preparation without a wallet adapter. */
@@ -178,6 +178,8 @@ export interface SpotClient {
   /** Captured order-service base URL used for submission, status, history, and recovery. */
   readonly apiUrl: string;
   readonly setup?: string;
+  /** Setup fee loaded at initialization, in percent (0.1 means 0.1%). Zero without a setup. */
+  readonly additionalFeePercent: number;
   /** Validated protocol template and EIP-712 domain loaded during initialization. */
   readonly rePermitData: RePermitData;
   /** RePermit contract address to use for ERC-20 allowance reads and approval transactions on this chain. */
@@ -355,10 +357,20 @@ const createOrderRequests = (
   },
 });
 
+const fetchAdditionalFeePercent = async (setup: string): Promise<number> => {
+  const response = await fetch(`https://agents-sink.orbs.network/setups/${encodeURIComponent(setup)}`);
+  if (!response.ok) {
+    throw new SpotError("CONFIGURATION_FAILED", `Failed to fetch setup fee (HTTP ${response.status})`, { status: response.status });
+  }
+  const fee = (await response.json())?.trading_fee_tenths_bps;
+  if (!Number.isSafeInteger(fee) || fee < 0) throw new SpotError("CONFIGURATION_FAILED", "Invalid setup fee");
+  return fee / 1000;
+};
+
 /**
  * Creates a client for swap quotes, signing payloads, submission, and order management.
  * Loads and validates protocol configuration for one partner and EVM chain.
- * Reuse the client for that pair; create or retrieve another when either changes.
+ * Reuse the client for the same partner, chain, and setup. Setup fees load alongside configuration.
  * The host owns client caching and wallet connections. Analytics initializes after
  * configuration validation unless disabled through `options`.
  *
@@ -383,6 +395,7 @@ export const createClient = async (
   const configurationAnalytics = createAnalyticsOperation(analytics, { partner, chainId });
   let apiUrl: string;
   let rePermitData: RePermitData;
+  let additionalFeePercent: number;
   try {
     if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new SpotError("INVALID_ARGUMENT", "chainId must be a positive safe integer");
@@ -390,7 +403,10 @@ export const createClient = async (
 
     // Configuration requests/templates are shared; callers receive isolated copies.
     apiUrl = getApiEndpoint(options.apiUrl);
-    rePermitData = await fetchRePermitData(partner, chainId);
+    [rePermitData, additionalFeePercent] = await Promise.all([
+      fetchRePermitData(partner, chainId),
+      setup === undefined ? 0 : fetchAdditionalFeePercent(setup),
+    ]);
   } catch (error) {
     observe(() => configurationAnalytics.onConfigurationError(error));
     throw error;
@@ -402,7 +418,7 @@ export const createClient = async (
   /** Get swap output estimates and the protected minimum using this client's chain and partner. */
   const getQuote = (params: ClientGetQuoteParams): Promise<SwapQuote> =>
     fetchQuote(
-      { ...params, chainId, partner },
+      { ...params, chainId, partner, setup },
       createAnalyticsOperation(analytics, getQuoteAnalyticsContext({ ...params, chainId, partner })),
     );
 
@@ -638,6 +654,7 @@ export const createClient = async (
     rePermitData,
     spenderAddress,
     exchangeAddress,
+    additionalFeePercent,
     getQuote,
     prepareOrder,
     prepareSwap,

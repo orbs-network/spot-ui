@@ -11,6 +11,8 @@ interface SwapQuoteBaseParams {
   chainId: number;
   /** Spot integration partner, matching the client used to submit the order. */
   partner: string;
+  /** Optional setup ID sent in the quote URL. */
+  setup?: string;
   /** ERC-20 input address; use the chain's wrapped token for native input. */
   inToken: string;
   /** Output token address on the selected chain. */
@@ -39,7 +41,7 @@ export type SwapQuoteParams = SwapQuoteBaseParams & (
 );
 
 /** Executable exact-input identity, including the server-resolved input for an output quote. */
-export type SwapQuoteRequest = Readonly<Omit<SwapQuoteBaseParams, "signal" | "apiUrl"> & { inAmount: string }>;
+export type SwapQuoteRequest = Readonly<Omit<SwapQuoteBaseParams, "signal" | "apiUrl" | "setup"> & { inAmount: string }>;
 
 /** Quote response with the request identity needed to validate later preparation. */
 export interface SwapQuote {
