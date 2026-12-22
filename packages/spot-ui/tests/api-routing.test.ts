@@ -52,7 +52,7 @@ describe("order-service endpoint routing", () => {
     };
     vi.stubGlobal("fetch", vi.fn()
       .mockResolvedValueOnce(Response.json(configuration(42161)))
-      .mockResolvedValueOnce(Response.json({ trading_fee_tenths_bps: 301 }))
+      .mockResolvedValueOnce(Response.json({ feeBps: 30.1 }))
       .mockResolvedValueOnce(Response.json(payload)));
     const client = await createClient(Partners.Quick, 42161, { platform: payload.platform, disableAnalytics: true });
     const quote = await client.getQuote({ ...quoteParams, inAmount: payload.amountIn });
@@ -76,7 +76,7 @@ describe("order-service endpoint routing", () => {
       const url = new URL(String(input));
       if (url.pathname.endsWith("/config")) return Response.json(configuration(56));
       if (url.pathname.endsWith("/quote")) return Response.json(quotePayload);
-      return Response.json({ trading_fee_tenths_bps: 301 });
+      return Response.json({ feeBps: 30.1 });
     });
     const create = (platform?: string) => createClient(Partners.Launch, 56, { platform, disableAnalytics: true });
     const [first, second, unscoped] = await Promise.all([create("A"), create("B"), create()]);
@@ -114,14 +114,14 @@ describe("order-service endpoint routing", () => {
   it("loads the configured platform fee as a percentage and surfaces lookup errors", async () => {
     const network = vi.fn()
       .mockResolvedValueOnce(Response.json(configuration(8453)))
-      .mockResolvedValueOnce(Response.json({ trading_fee_tenths_bps: 301 }))
+      .mockResolvedValueOnce(Response.json({ feeBps: 49.8 }))
       .mockResolvedValueOnce(new Response(null, { status: 403 }))
       .mockResolvedValueOnce(Response.json({}));
     vi.stubGlobal("fetch", network);
     const create = () => createClient(Partners.Quick, 8453, { platform: "desk/a & b", disableAnalytics: true });
     const client = await create();
     expect(network).toHaveBeenLastCalledWith("https://agents-sink.orbs.network/platforms/desk%2Fa%20%26%20b");
-    expect(client).toMatchObject({ protocolFeeBps: 15, protocolFeePercent: 0.15, platformFeeBps: 30.1, platformFeePercent: 0.301 });
+    expect(client).toMatchObject({ protocolFeeBps: 15, protocolFeePercent: 0.15, platformFeeBps: 49.8, platformFeePercent: 0.498 });
     expect(network).toHaveBeenCalledTimes(2);
     await expect(create()).rejects.toThrow("HTTP 403");
     await expect(create()).rejects.toThrow("Invalid platform fee");
@@ -132,7 +132,7 @@ describe("order-service endpoint routing", () => {
     vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = new URL(String(input));
       if (url.hostname === "agents-sink.orbs.network") {
-        return Response.json({ trading_fee_tenths_bps: url.pathname.endsWith("/denis2") ? 100 : 301 });
+        return Response.json({ feeBps: url.pathname.endsWith("/denis2") ? 10 : 30.1 });
       }
       if (url.pathname.endsWith("/config")) return Response.json(configuration(1));
       if (url.pathname.endsWith("/quote")) return Response.json(quotePayload);
@@ -187,7 +187,7 @@ describe("order-service endpoint routing", () => {
     const network = vi.fn<typeof globalThis.fetch>().mockImplementation(async (input, init) => {
       const url = new URL(String(input));
       const target = `${url.origin}${url.pathname}`;
-      if (url.hostname === "agents-sink.orbs.network") return Response.json({ trading_fee_tenths_bps: 301 });
+      if (url.hostname === "agents-sink.orbs.network") return Response.json({ feeBps: 30.1 });
       if (target === `${productionApi}/config`) return Response.json(configuration());
       if (target === `${productionApi}/quote`) return Response.json(quotePayload);
       if (target === `${customApi}/orders/new`) {

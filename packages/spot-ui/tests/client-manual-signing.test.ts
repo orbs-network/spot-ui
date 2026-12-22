@@ -288,7 +288,7 @@ describe("client manual signing", () => {
   });
 
   it.each(["order", "swap"] as const)("prepares, signs inline, and submits a %s without wallet interactions", async kind => {
-    vi.stubGlobal("fetch", async () => Response.json({ trading_fee_tenths_bps: 301 }));
+    vi.stubGlobal("fetch", async () => Response.json({ feeBps: 30.1 }));
     const spot = await client("denis2");
     const prepared = await prepare(spot, kind);
     expect(spot.spenderAddress).toBe(spender);

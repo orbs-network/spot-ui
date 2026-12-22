@@ -364,14 +364,14 @@ const createOrderRequests = (
   },
 });
 
-const fetchPlatformFeeTenthsBps = async (platform: string): Promise<number> => {
+const fetchPlatformFeeBps = async (platform: string): Promise<number> => {
   const response = await fetch(`https://agents-sink.orbs.network/platforms/${encodeURIComponent(platform)}`);
   if (response.status === 404) return 0;
   if (!response.ok) {
     throw new SpotError("CONFIGURATION_FAILED", `Failed to fetch platform fee (HTTP ${response.status})`, { status: response.status });
   }
-  const fee = (await response.json())?.trading_fee_tenths_bps;
-  if (!Number.isSafeInteger(fee) || fee < 0) throw new SpotError("CONFIGURATION_FAILED", "Invalid platform fee");
+  const fee = (await response.json())?.feeBps;
+  if (!Number.isFinite(fee) || fee < 0 || fee > 10_000) throw new SpotError("CONFIGURATION_FAILED", "Invalid platform fee");
   return fee;
 };
 
@@ -404,7 +404,7 @@ export const createClient = async (
   let apiUrl: string;
   let rePermitData: RePermitData;
   let protocolFeeBps: number;
-  let platformFeeTenthsBps: number;
+  let platformFeeBps: number;
   try {
     if (!Number.isSafeInteger(chainId) || chainId <= 0) {
       throw new SpotError("INVALID_ARGUMENT", "chainId must be a positive safe integer");
@@ -412,9 +412,9 @@ export const createClient = async (
 
     // Configuration requests/templates are shared; callers receive isolated copies.
     apiUrl = getApiEndpoint(options.apiUrl);
-    [rePermitData, platformFeeTenthsBps, protocolFeeBps] = await Promise.all([
+    [rePermitData, platformFeeBps, protocolFeeBps] = await Promise.all([
       fetchRePermitData(partner, chainId),
-      platform === undefined ? 0 : fetchPlatformFeeTenthsBps(platform),
+      platform === undefined ? 0 : fetchPlatformFeeBps(platform),
       fetchProtocolFeeBps(chainId, partner),
     ]);
   } catch (error) {
@@ -666,8 +666,8 @@ export const createClient = async (
     exchangeAddress,
     protocolFeeBps,
     protocolFeePercent: protocolFeeBps / 100,
-    platformFeeBps: platformFeeTenthsBps / 10,
-    platformFeePercent: platformFeeTenthsBps / 1000,
+    platformFeeBps,
+    platformFeePercent: platformFeeBps / 100,
     getQuote,
     prepareOrder,
     prepareSwap,
