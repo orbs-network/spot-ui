@@ -749,6 +749,11 @@ function OrderPreview({ order }) {
 }
 ```
 
+Render executions from `order.fills`, including any partial fills on expired
+orders. A V2 chunk can contain pricing or simulation details without a trade.
+For a diagnostics panel, check `"metadata" in order.rawOrder` before accessing
+`order.rawOrder.metadata.chunks`, which can be absent.
+
 For production DEXes, order history and order fills can grow large. Use the virtualization library already installed in the host app (for example `react-window`, `react-virtual`, or `react-virtuoso`) for both:
 
 - the top-level orders list

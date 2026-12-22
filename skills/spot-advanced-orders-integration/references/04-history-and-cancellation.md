@@ -33,6 +33,18 @@ The standalone root export `getOrders(filters)` is separate: it returns
 `Order[]` and accepts the order-sink `swapper` filter directly. It does not return
 the client's `{ orders, legacyLoaded }` wrapper.
 
+For direct HTTP reads, `OrderSinkOrdersResponse` describes the paginated `/orders`
+response, including `filters`, `count`, `page`, `limit`, `total`, and `totalPages`.
+Each entry in its `orders` array is an `OrderV2`. With SDK results, narrow the
+original payload using `"metadata" in order.rawOrder` before reading V2 metadata.
+`OrderV2Metadata` includes optional platform, protocol fee, and display fields.
+
+Use `order.fills` for executions, including partial fills before expiry.
+An `OrderV2Chunk` can report an error without amounts or a transaction hash.
+Its optional `oraclePricingData` array and `transferFeeEstimation` describe
+pricing and simulation. Oracle values arrive as JSON numbers and can exceed
+JavaScript's safe integer range. Use the fill amount strings for accounting.
+
 `client.submitOrder()` returns acceptance. Check a known
 accepted order with `client.getOrder({ orderId: order.id, signal })`; each call is
 one lookup, with no wallet work or new submission. The DEX owns one continued

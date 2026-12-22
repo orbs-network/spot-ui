@@ -2,7 +2,7 @@ import { getApiEndpoint } from "./api-config";
 import { MAX_UINT_256 } from "./evm-constants";
 import { isQuoteAbortError, QuoteError } from "./quote-error";
 import { getSlippageBps } from "./swap-amounts";
-import type { SwapQuote, SwapQuoteParams } from "./quote";
+import type { OrderSinkQuoteResponse, SwapQuote, SwapQuoteParams } from "./quote";
 
 const MAX_AMOUNT = BigInt(MAX_UINT_256);
 const isAmount = (value: unknown): value is string =>
@@ -18,32 +18,10 @@ const positiveAmount = (value: unknown, field: string): bigint => {
   return BigInt(value);
 };
 
-interface QuoteResponsePayload {
-  partner?: unknown;
-  platform?: unknown;
-  source?: unknown;
-  protocolFeeBps?: unknown;
-  protocolFeeAddress?: unknown;
-  protocolFeeAmount?: unknown;
-  platformFeeTenthsBps?: unknown;
-  platformFeeAddress?: unknown;
-  platformFeeAmount?: unknown;
-  amountIn?: unknown;
-  quoteMode?: unknown;
-  requestedAmountOut?: unknown;
-  amountOut?: unknown;
-  netAmountOut?: unknown;
-  minimumAmountOut?: unknown;
-  feeAmount?: unknown;
-  inputAmountUsd?: unknown;
-  usdValue?: unknown;
-  minimumAmountOutUsd?: unknown;
-  netAmountOutUsd?: unknown;
-  priceImpactPercentage?: unknown;
+type QuoteResponsePayload = Partial<Record<keyof OrderSinkQuoteResponse, unknown>> & {
   error?: string | { code?: unknown; message?: unknown } | null;
   code?: unknown;
-  message?: unknown;
-}
+};
 
 const validateQuoteRequest = (params: SwapQuoteParams): number => {
   const { chainId, inToken, outToken, user, inAmount, outAmount, slippage, dexMinAmountOut } = params;
@@ -111,6 +89,8 @@ const quoteResponseError = (response: Response, data?: QuoteResponsePayload): Qu
 
 const isText = (value: unknown): value is string => typeof value === "string";
 const isAddress = (value: unknown): value is string => isText(value) && ADDRESS_PATTERN.test(value);
+const isBasisPoints = (value: unknown): value is number =>
+  typeof value === "number" && Number.isFinite(value) && value >= 0;
 const isRate = (value: unknown): value is number => typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 const parseQuoteAmounts = (
@@ -135,7 +115,6 @@ const parseQuoteAmounts = (
   };
   // The service returns null when an output price is unavailable.
   const decimal = (field: keyof QuoteResponsePayload) => data[field] === null ? undefined : optional(field, isDecimal);
-  const platformFeeTenthsBps = optional("platformFeeTenthsBps", isRate);
   return {
     partner: optional("partner", isText) ?? partner,
     platform: optional("platform", isText),
@@ -143,7 +122,7 @@ const parseQuoteAmounts = (
     protocolFeeBps: optional("protocolFeeBps", isRate),
     protocolFeeAddress: optional("protocolFeeAddress", isAddress),
     protocolFeeAmount: optional("protocolFeeAmount", isAmount),
-    platformFeeBps: platformFeeTenthsBps === undefined ? undefined : platformFeeTenthsBps / 10,
+    platformFeeBps: optional("platformFeeBps", isBasisPoints),
     platformFeeAddress: optional("platformFeeAddress", isAddress),
     platformFeeAmount: optional("platformFeeAmount", isAmount),
     inputAmountUsd: decimal(data.inputAmountUsd === undefined ? "usdValue" : "inputAmountUsd"),
@@ -153,6 +132,7 @@ const parseQuoteAmounts = (
     minimumAmountOut: data.minimumAmountOut,
     minimumAmountOutUsd: decimal("minimumAmountOutUsd"),
     priceImpactPercentage: decimal("priceImpactPercentage"),
+    feeAddress: optional("feeAddress", isAddress),
     feeAmount: data.feeAmount,
   };
 };
@@ -228,6 +208,7 @@ export const fetchSwapQuote = async (params: SwapQuoteParams): Promise<SwapQuote
     request: Object.freeze({ chainId, partner, platform, inToken, inAmount: resolvedInput, outToken, user, slippage, dexMinAmountOut }),
     ...(outAmount !== undefined ? { requestedOutAmount: outAmount } : {}),
     receivedAt: Date.now(),
+    quoteMode: outAmount !== undefined ? "exactOut" : "exactIn",
     amountIn: resolvedInput,
     ...amounts,
   });

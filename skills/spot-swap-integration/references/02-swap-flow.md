@@ -35,6 +35,12 @@ server `amountIn` to `quote.request.inAmount` and retains the output target in
 `quote.requestedOutAmount`. The server minimum must cover that target.
 The old `outAmount: "-1"` request sentinel is not sent.
 
+`client.getQuote()` returns a `SwapQuote` with `quoteMode` set to `"exactIn"`
+or `"exactOut"`. For direct HTTP integrations, `OrderSinkQuoteResponse` describes
+the raw `/quote` response, including `requestedAmountOut` for output targets.
+In the SDK flow, sign only the typed data from `client.prepareSwap()`. The SDK
+does not forward the raw quote's signing fields to the wallet.
+
 Opening review reuses the current quote without an additional quote request.
 Display its actual
 amounts, percentage, and unchanged protected minimum, and prepare that reviewed

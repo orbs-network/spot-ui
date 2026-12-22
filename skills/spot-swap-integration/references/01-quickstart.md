@@ -40,6 +40,12 @@ configuration for the chain and effective partner. It also exposes `platformFeeB
 prefer `quote.platformFeeBps / 100` when present, including zero. Fall back to
 `client.platformFeePercent` when the quote omits the rate.
 
+`quote.platformFeeBps` can include fractional basis points.
+Convert `feeAmount` from output-token base units using the token's decimals for display.
+Use `protocolFeeAmount` and `platformFeeAmount` for the optional breakdown. The
+service can also supply `feeAddress`, `protocolFeeAddress`, and `platformFeeAddress`.
+Avoid subtracting fees again from `netAmountOut` or `minimumAmountOut`.
+
 Keep `quote.request.platform` with the reviewed quote. Preparing or refreshing a swap
 requires the same chain, partner, and platform, even when both clients use `launch`.
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fetchSwapQuote } from "../src/lib/quote-request";
 import { createClient, getOrders, Partners, type Hex, type RePermitData, type RePermitOrder } from "../src/index";
 
 vi.mock("../src/lib/spot-config", () => ({
@@ -44,7 +45,7 @@ describe("order-service endpoint routing", () => {
       partner: "QuickSwap", platform: "denisDex", amountIn: "10000000", amountOut: "176120146236736439692",
       protocolFeeBps: 25, protocolFeeAddress: "0xd207DC6a6dA88f27c8DB78201F974161b1d84b1f",
       protocolFeeAmount: "440300365591841099",
-      platformFeeTenthsBps: 301, platformFeeAddress: "0xDF4b9533cFa8544f5AE505C3CfaA27807F373486",
+      platformFeeBps: 30.1, platformFeeAddress: "0xDF4b9533cFa8544f5AE505C3CfaA27807F373486",
       platformFeeAmount: "530121640172576683", feeAmount: "970422005764417782",
       netAmountOut: "175149724230972021910", minimumAmountOut: "174273975609817161800",
       minimumAmountOutUsd: "9.89", netAmountOutUsd: "9.94", priceImpactPercentage: "0.5510", source: "oracle",
@@ -55,10 +56,19 @@ describe("order-service endpoint routing", () => {
       .mockResolvedValueOnce(Response.json(payload)));
     const client = await createClient(Partners.Quick, 42161, { platform: payload.platform, disableAnalytics: true });
     const quote = await client.getQuote({ ...quoteParams, inAmount: payload.amountIn });
-    const { platformFeeTenthsBps, ...fields } = payload;
-    expect(quote).toMatchObject({ ...fields, platformFeeBps: platformFeeTenthsBps / 10 });
-    expect(quote).not.toHaveProperty("platformFeeTenthsBps");
+    expect(quote).toMatchObject(payload);
     expect(quote.request).toMatchObject({ partner: "launch", platform: payload.platform, inAmount: payload.amountIn });
+  });
+
+  it("uses fractional platform bps directly and keeps quote signing data out of the SDK quote", async () => {
+    const payload = {
+      ...quotePayload, quoteMode: "exactIn", amountIn: "10", platform: "denisDex",
+      platformFeeBps: 30.1, feeAddress: adapter, usdValue: "3.12", message: configuration().order,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(payload)));
+    const quote = await fetchSwapQuote({ ...quoteParams, chainId: 137, partner: "launch", platform: payload.platform });
+    expect(quote).toMatchObject({ quoteMode: "exactIn", platformFeeBps: 30.1, feeAddress: adapter, inputAmountUsd: "3.12" });
+    expect(quote).not.toHaveProperty("message");
   });
 
   it("keeps launch quotes bound to their requested platform even without an echoed platform", async () => {

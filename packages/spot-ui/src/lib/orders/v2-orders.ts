@@ -9,6 +9,7 @@ import {
   OrderStatus,
   OrderVariant,
   OrderV2,
+  type OrderV2Chunk,
   Order,
   OrderFill,
 } from "../types";
@@ -118,9 +119,17 @@ const getStatus = (order: OrderV2, progress: number) => {
   return OrderStatus.Open;
 };
 
+const isFilledChunk = (
+  chunk: OrderV2Chunk,
+): chunk is OrderV2Chunk & Pick<OrderFill, "inAmount" | "outAmount" | "txHash"> =>
+  chunk.status === "success" &&
+  typeof chunk.inAmount === "string" &&
+  typeof chunk.outAmount === "string" &&
+  typeof chunk.txHash === "string";
+
 const getFills = (order: OrderV2): OrderFill[] => {
   const chunks =
-    order.metadata.chunks?.filter((chunk) => chunk.status === "success") || [];
+    order.metadata.chunks?.filter(isFilledChunk) || [];
   return chunks
     .map((chunk) => ({
       inAmount: chunk.inAmount,

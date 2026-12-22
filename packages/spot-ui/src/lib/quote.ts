@@ -1,6 +1,7 @@
 import { createAnalytics, type AnalyticsContext, type SpotAnalytics } from "./analytics";
 import { observe } from "./observe";
 import { isQuoteAbortError, QuoteError } from "./quote-error";
+import type { Eip712TypedData } from "./client";
 import { fetchSwapQuote } from "./quote-request";
 
 export { QuoteError, type QuoteErrorKind } from "./quote-error";
@@ -56,7 +57,9 @@ export interface SwapQuote {
   platform?: string;
   /** Executable input in base units, including the resolved input for output quotes. */
   amountIn: string;
+  quoteMode?: "exactIn" | "exactOut";
   source?: string;
+  feeAddress?: string;
   /** Fee breakdown when supplied by the quote service. Amounts are output-token base units. */
   protocolFeeBps?: number;
   protocolFeeAddress?: string;
@@ -81,6 +84,19 @@ export interface SwapQuote {
   priceImpactPercentage?: string;
   /** Raw fee amount reported by the quote service. */
   feeAmount: string;
+}
+
+/** Raw /quote response. The SDK prepares signing data independently. */
+export interface OrderSinkQuoteResponse extends Eip712TypedData, Omit<SwapQuote,
+  "request" | "receivedAt" | "requestedOutAmount" | "minimumAmountOutUsd" | "netAmountOutUsd" |
+  "inputAmountUsd" | "priceImpactPercentage"
+> {
+  requestedAmountOut?: string;
+  usdValue?: string | null;
+  inputAmountUsd?: string | null;
+  minimumAmountOutUsd?: string | null;
+  netAmountOutUsd?: string | null;
+  priceImpactPercentage?: string | null;
 }
 
 /** Capture the reviewed minimum and request before later wallet/network awaits. */

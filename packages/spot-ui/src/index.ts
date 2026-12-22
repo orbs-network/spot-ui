@@ -10,6 +10,10 @@ export {
   type Config,
   type TimeDuration,
   type OrderFill,
+  type OrderV2,
+  type OrderV2Chunk,
+  type OrderV2Metadata,
+  type OrderSinkOrdersResponse,
   type Order,
   type Address,
   type Hex,
@@ -96,6 +100,6 @@ export {
   getTriggerPriceRate,
 } from "./lib/utils";
 
-export { getQuote, isQuoteFresh, QuoteError, type QuoteErrorKind, type SwapQuote, type SwapQuoteParams, type SwapQuoteRequest } from "./lib/quote";
+export { getQuote, isQuoteFresh, QuoteError, type QuoteErrorKind, type OrderSinkQuoteResponse, type SwapQuote, type SwapQuoteParams, type SwapQuoteRequest } from "./lib/quote";
 
 export { isSwapSupported, type PreparedSwap, type SwapTradeType } from "./lib/swap";

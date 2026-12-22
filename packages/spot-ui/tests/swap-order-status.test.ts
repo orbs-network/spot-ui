@@ -35,6 +35,21 @@ describe("swap completion with incomplete service metadata", () => {
     expect(order?.fills).toHaveLength(1);
   });
 
+  it("preserves expired chunk metadata without creating a fill", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime((deadline + 60) * 1000);
+    const raw = rawOrder();
+    const chunk = {
+      status: "error", timestamp: success.timestamp, oraclePricingData: [],
+      transferFeeEstimation: { error: "output token simulation failed", hasFeeOnTransfer: false },
+    };
+    raw.metadata.status = "failed";
+    raw.metadata.chunks = [chunk];
+    expect(await lookup(raw)).toMatchObject({
+      status: OrderStatus.Expired, progress: 0, fills: [], rawOrder: { metadata: { chunks: [chunk] } },
+    });
+  });
+
   it("keeps an unconfirmed swap open after its deadline", async () => {
     vi.useFakeTimers();
     vi.setSystemTime((deadline + 60) * 1000);

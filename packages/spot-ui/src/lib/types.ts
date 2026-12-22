@@ -243,45 +243,56 @@ export type OrderV1 = {
   ask_dstToken: string;
 };
 
-type OrderV2Chunk = {
-  blockId: number;
-  description: string;
-  epoch: string;
-  exchange: string;
-  executor: string;
-  inAmount: string;
-  inToken: string;
-  index: number;
-  minOut: string;
-  oraclePricingData: {
+interface OracleTokenPrice {
+  decimals: number;
+  token: Address;
+  /** JSON number from the service. Large values can lose precision during parsing. */
+  value: number;
+}
+
+export interface OrderV2Chunk {
+  blockId?: number;
+  createdAt?: string;
+  description?: string;
+  displayOnlyDueTime?: string;
+  epoch?: string;
+  exchange?: string;
+  executor?: string;
+  inAmount?: string;
+  inToken?: string;
+  index?: number;
+  minOut?: string;
+  oraclePricingData?: {
     message: {
       chainid: number;
-      cosigner: string;
-      input: {
-        decimals: string;
-        token: string;
-        value: "1000000000000000000";
-      };
-      output: {
-        decimals: string;
-        token: string;
-        value: string;
-      };
-      reactor: string;
+      cosigner: Address;
+      input: OracleTokenPrice;
+      output: OracleTokenPrice;
+      reactor: Address;
       timestamp: number;
     };
-    oracle: string;
+    oracle: Address;
+    oracleName: string;
     signature: Signature;
     timestamp: string;
+  }[];
+  transferFeeEstimation?: {
+    error?: string;
+    hasFeeOnTransfer: boolean;
+    inputTokenFee: string;
+    inputTokenReceived: string;
+    outputAmountBasis: string;
+    outputTokenFee: string;
+    outputTokenReceived: string;
   };
-  outAmount: string;
-  outToken: string;
-  settled: boolean;
+  outAmount?: string;
+  outToken?: string;
+  settled?: boolean;
   status: string;
-  swapper: string;
+  swapper?: string;
   timestamp: string;
-  txHash: string;
-};
+  txHash?: string;
+}
 
 export type GetV1OrdersFilters = {
   transactionHashes?: string[];
@@ -298,18 +309,54 @@ export type GetV1OrdersFilters = {
   orderType?: "limit" | "market";
 };
 
+export interface OrderV2Metadata {
+  chunks?: OrderV2Chunk[];
+  expectedChunks?: number;
+  lastPriceCheck?: string;
+  nextEligibleTime?: string;
+  status?: string;
+  description?: string;
+  displayOnlyExchangeLabel?: string;
+  displayOnlyInputTokenPriceUSD?: string;
+  displayOnlyOrderTotalUSD?: string;
+  displayOnlyPriceCheckNextTime?: string;
+  displayOnlyStatus?: string;
+  displayOnlyStatusDescription?: string;
+  instanceId?: string;
+  logLoopCounter?: number;
+  orderType?: string;
+  platform?: {
+    uuid: string;
+    partner_id: string;
+    app_name: string;
+    wallet: Address;
+    trading_fee_tenths_bps: number;
+    integration_mode: string;
+  };
+  platformId?: string;
+  protocolFee?: { feeBps: number; wallet: Address };
+  repermitDigest: string;
+  submitClientIP?: string;
+}
+
+export interface OrderSinkOrdersResponse {
+  count: number;
+  filters: {
+    exchange?: string;
+    platform?: string;
+    swapper?: string;
+  };
+  limit: number;
+  orders: OrderV2[];
+  page: number;
+  timestamp: string;
+  total: number;
+  totalPages: number;
+}
+
 export type OrderV2 = {
   hash: string;
-  metadata: {
-    chunks?: OrderV2Chunk[];
-    expectedChunks: number;
-    lastPriceCheck: string;
-    nextEligibleTime: string;
-    status: string;
-    description: string;
-    displayOnlyInputTokenPriceUSD: string;
-    repermitDigest: string;
-  };
+  metadata: OrderV2Metadata;
   order: RePermitOrder;
   signature: string;
   timestamp: string;

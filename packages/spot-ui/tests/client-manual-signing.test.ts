@@ -210,7 +210,8 @@ describe("client manual signing", () => {
   it.each([
     { amountIn: undefined }, { amountIn: "0" }, { amountIn: "-1" }, { amountIn: "1.5" },
     { amountIn: (BigInt(MAX_UINT_256) + BigInt(1)).toString() },
-    { protocolFeeBps: "25" }, { platformFeeTenthsBps: -1 }, { platformFeeAddress: "invalid" },
+    { platformFeeBps: -1 }, { platformFeeBps: "30.1" }, { feeAddress: "invalid" },
+    { protocolFeeBps: "25" }, { platformFeeAddress: "invalid" },
     { protocolFeeAmount: "1.5" }, { platformFeeAmount: 42 }, { source: false },
     { requestedAmountOut: "21" }, { quoteMode: "exactIn" },
     { minimumAmountOut: "19" }, { netAmountOut: "19", minimumAmountOut: "20" },
