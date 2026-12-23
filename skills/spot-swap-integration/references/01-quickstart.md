@@ -49,7 +49,7 @@ Avoid subtracting fees again from `netAmountOut` or `minimumAmountOut`.
 Keep `quote.request.platform` with the reviewed quote. Preparing or refreshing a swap
 requires the same chain, partner, and platform, even when both clients use `launch`.
 
-The SDK encodes the ID in `POST /orders/new?platform=my-shop` and adds `platformId=my-shop` to order-history requests. Pass the prepared order and signature directly to `submitSwap`. Enabled SDK analytics events include the raw ID in `platform`. For standalone history, pass `getOrders({ platformId: platform, ...filters })`.
+The SDK encodes the ID in `POST /orders/new?platform=my-shop` and adds `platform=my-shop` to order-history requests. Pass the prepared order and signature directly to `submitSwap`. Enabled SDK analytics events include the raw ID in `platform`. For standalone history, pass `getOrders({ platform, ...filters })`.
 
 ## Connect the swap lifecycle
 

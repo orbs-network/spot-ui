@@ -126,7 +126,7 @@ export interface CancelOrderRequest {
 /** Order-history filters; chain and partner come from the client. */
 export type ClientGetOrdersParams = Omit<
   GetClientOrdersParams,
-  "chainId" | "partner" | "apiUrl" | "platformId"
+  "chainId" | "partner" | "apiUrl" | "platform"
 >;
 
 export interface ClientGetOrderParams {
@@ -630,7 +630,7 @@ export const createClient = async (
       chainId,
       partner,
       apiUrl,
-      platformId: platform,
+      platform,
     }).then(result => {
       result.orders.forEach(bindTrackingAnalytics);
       return result;

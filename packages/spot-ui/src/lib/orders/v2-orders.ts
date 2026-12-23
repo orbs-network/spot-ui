@@ -305,7 +305,7 @@ const fetchOrdersForTarget = async ({
   signal,
   account,
   partner,
-  platformId,
+  platform,
   page,
   limit,
   rejectInvalidOrders,
@@ -315,7 +315,7 @@ const fetchOrdersForTarget = async ({
   signal?: AbortSignal;
   account?: string;
   partner?: string;
-  platformId?: string;
+  platform?: string;
   page?: number;
   limit?: number;
   rejectInvalidOrders?: boolean;
@@ -324,7 +324,7 @@ const fetchOrdersForTarget = async ({
   if (account !== undefined) query.set("swapper", account);
   if (chainId !== undefined) query.set("chainId", chainId.toString());
   if (partner !== undefined) query.set("exchange", partner);
-  if (platformId !== undefined) query.set("platformId", platformId);
+  if (platform !== undefined) query.set("platform", platform);
   if (page !== undefined) query.set("page", page.toString());
   if (limit !== undefined) query.set("limit", limit.toString());
 
@@ -374,7 +374,7 @@ export const getOrders = async ({
   signal,
   account,
   partner,
-  platformId,
+  platform,
   page,
   limit,
   getv1orders = true,
@@ -385,7 +385,7 @@ export const getOrders = async ({
   signal?: AbortSignal;
   account?: string;
   partner?: string;
-  platformId?: string;
+  platform?: string;
   page?: number;
   limit?: number;
   getv1orders?: boolean;
@@ -400,7 +400,7 @@ export const getOrders = async ({
         signal,
         account,
         partner,
-        platformId,
+        platform,
         page,
         limit,
         rejectInvalidOrders,

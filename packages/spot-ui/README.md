@@ -461,7 +461,7 @@ v1/v2 contract differences; the host supplies explorer metadata.
 Use `client.getOrders({ account })` for one wallet's history. Omit the account
 filter with `client.getOrders()` or `client.getOrders({})` to fetch orders across
 accounts for the client's configured chain and partner. A client created with
-`{ platform: "my-shop" }` also sends `platformId=my-shop` on order-sink history requests. Its optional
+`{ platform: "my-shop" }` also sends `platform=my-shop` on order-sink history requests. Its optional
 options use `ClientGetOrdersParams`. The host tracks swap settlement through
 `client.getOrder()` reads. Configured history returns
 an `AccountOrdersResult`; destructure its orders for the list:
@@ -494,7 +494,7 @@ cached separately from current-order polling. Configured-history `page` and
 `limit` apply to legacy history; the configured v2 lookup does not forward them.
 
 For standalone order-sink searches, use `getOrders({ chainId, swapper, exchange,
-platformId, page, limit, signal, getv1orders })`. This root export returns `Order[]`, unlike
+platform, page, limit, signal, getv1orders })`. This root export returns `Order[]`, unlike
 the configured client's `{ orders, legacyLoaded }` result. Omitted filters include all values.
 `exchange` accepts a partner ID string. Its `page` is zero-based, `limit` is a
 positive integer, and pagination is forwarded to each selected service. Merged

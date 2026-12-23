@@ -217,7 +217,7 @@ describe("order-service endpoint routing", () => {
     expect(accepted.id).toBe(orderId);
     await expect(custom.getOrder({ orderId })).resolves.toMatchObject({ id: orderId });
     await expect(custom.getOrders({ account })).resolves.toMatchObject({ orders: [{ id: orderId }], legacyLoaded: false });
-    await expect(getOrders({ apiUrl: customApi, chainId: 137, exchange: Partners.Quick, swapper: account, platformId: "my-shop" }))
+    await expect(getOrders({ apiUrl: customApi, chainId: 137, exchange: Partners.Quick, swapper: account, platform: "my-shop" }))
       .resolves.toMatchObject([{ id: orderId }]);
     await expect(production.getOrders({ account, legacyOrders: false }))
       .resolves.toEqual({ orders: [], legacyLoaded: false });
@@ -241,9 +241,9 @@ describe("order-service endpoint routing", () => {
     await withoutPlatform.submitSwap(regularOrder.order, signature);
     expect(String(network.mock.calls.at(-1)?.[0])).toBe(`${customApi}/orders/new`);
     expect(Object.fromEntries(requests[4]!.searchParams)).toEqual({ hash: orderId, chainId: "137" });
-    expect(requests[5]!.searchParams.get("platformId")).toBe("desk/a & b");
-    expect(requests[6]!.searchParams.get("platformId")).toBe("my-shop");
-    expect(requests.slice(7).every(url => !url.searchParams.has("platformId"))).toBe(true);
+    expect(requests[5]!.searchParams.get("platform")).toBe("desk/a & b");
+    expect(requests[6]!.searchParams.get("platform")).toBe("my-shop");
+    expect(requests.slice(7).every(url => !url.searchParams.has("platform"))).toBe(true);
     expect(requests[5]!.searchParams.get("exchange")).toBe("launch");
     expect(JSON.parse(String(orderCalls[2]?.[1]?.body))).toMatchObject({ inAmount: "10", slippage: 50 });
   });
