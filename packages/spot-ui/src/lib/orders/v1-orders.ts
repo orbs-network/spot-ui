@@ -580,10 +580,11 @@ export const getV1OrderProgress = (
   if (!total.isFinite() || !filled.isFinite() || total.lte(0)) return 0;
   const progress = filled.dividedBy(total).toNumber();
 
-  if (progress >= 1) return 100;
   if (progress <= 0) return 0;
 
-  return Number((progress * 100).toFixed(2));
+  // Legacy fills report net input after transfer fees.
+  const percent = Number((progress * 100).toFixed(2));
+  return percent >= 99 ? 100 : percent;
 };
 
 const parseOrderStatus = (
